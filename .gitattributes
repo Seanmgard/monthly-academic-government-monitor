@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.xlsx binary
+*.docx binary
+*.pdf binary
+*.rds binary
+*.zip binary
+*.png binary
+*.gz binary
+# Keep the published file hashes and input fingerprints stable on all platforms.
+inputs/*.csv -text
+releases/** -text
+releases/**/README.md text eol=lf

@@ -1,0 +1,121 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='544.00pt' height='169.00pt' viewBox='0 0 544.00 169.00'>
+<g class='svglite'>
+<defs>
+  <style type='text/css'><![CDATA[
+    .svglite line, .svglite polyline, .svglite polygon, .svglite path, .svglite rect, .svglite circle {
+      fill: none;
+      stroke: #000000;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-miterlimit: 10.00;
+    }
+    .svglite text {
+      white-space: pre;
+    }
+    .svglite g.glyphgroup path {
+      fill: inherit;
+      stroke: none;
+    }
+  ]]></style>
+</defs>
+<rect width='100%' height='100%' style='stroke: none; fill: #FFFFFF;'/>
+<defs>
+  <clipPath id='cpMC4wMHw1NDQuMDB8MC4wMHwxNjkuMDA='>
+    <rect x='0.00' y='0.00' width='544.00' height='169.00' />
+  </clipPath>
+</defs>
+<g clip-path='url(#cpMC4wMHw1NDQuMDB8MC4wMHwxNjkuMDA=)'>
+<text x='4.00' y='16.38' style='font-size: 11.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='212.44px' lengthAdjust='spacingAndGlyphs'>Figure 10. European Academic Funding</text>
+<text x='504.78' y='15.65' text-anchor='end' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='76.39px' lengthAdjust='spacingAndGlyphs'>EU27 HES · 12M Y/Y</text>
+<text x='540.00' y='16.25' text-anchor='end' style='font-size: 11.20px; font-weight: bold;fill: #114B70; font-family: "Liberation Sans";' textLength='29.22px' lengthAdjust='spacingAndGlyphs'>-1.2%</text>
+<line x1='4.00' y1='22.00' x2='540.00' y2='22.00' style='stroke-width: 0.60; stroke: #88969F; stroke-linecap: butt;' />
+<line x1='4.00' y1='35.00' x2='16.00' y2='35.00' style='stroke-width: 1.72; stroke: #114B70; stroke-linecap: butt;' />
+<circle cx='10.00' cy='35.00' r='1.85' style='stroke-width: 0.64; stroke: none; fill: #114B70;' />
+<text x='20.00' y='37.55' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='38.72px' lengthAdjust='spacingAndGlyphs'>EU27 HES</text>
+<line x1='73.72' y1='35.00' x2='85.72' y2='35.00' style='stroke-width: 1.72; stroke: #AD382B; stroke-linecap: butt;' />
+<circle cx='79.72' cy='35.00' r='1.85' style='stroke-width: 0.64; stroke: none; fill: #AD382B;' />
+<text x='89.72' y='37.55' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='46.72px' lengthAdjust='spacingAndGlyphs'>EU27 Health</text>
+<line x1='151.44' y1='35.00' x2='163.44' y2='35.00' style='stroke-width: 1.72; stroke: #63717B; stroke-linecap: butt;' />
+<circle cx='157.44' cy='35.00' r='1.85' style='stroke-width: 0.64; stroke: none; fill: #63717B;' />
+<text x='167.44' y='37.55' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='46.91px' lengthAdjust='spacingAndGlyphs'>UK MR + BB</text>
+<text x='310.00' y='37.73' text-anchor='end' style='font-size: 7.95px;fill: #495663; font-family: "Liberation Sans";' textLength='56.81px' lengthAdjust='spacingAndGlyphs'>Rolling 12M Y/Y</text>
+<line x1='33.00' y1='114.00' x2='310.00' y2='114.00' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='28.60' y='116.68' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='18.22px' lengthAdjust='spacingAndGlyphs'>-60%</text>
+<line x1='33.00' y1='102.67' x2='310.00' y2='102.67' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='28.60' y='105.35' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='18.22px' lengthAdjust='spacingAndGlyphs'>-40%</text>
+<line x1='33.00' y1='91.33' x2='310.00' y2='91.33' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='28.60' y='94.02' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='18.22px' lengthAdjust='spacingAndGlyphs'>-20%</text>
+<line x1='33.00' y1='80.00' x2='310.00' y2='80.00' style='stroke-width: 0.71; stroke: #99A5AE; stroke-linecap: butt;' />
+<text x='28.60' y='82.68' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='11.28px' lengthAdjust='spacingAndGlyphs'>0%</text>
+<line x1='33.00' y1='68.67' x2='310.00' y2='68.67' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='28.60' y='71.35' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='15.62px' lengthAdjust='spacingAndGlyphs'>20%</text>
+<line x1='33.00' y1='57.33' x2='310.00' y2='57.33' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='28.60' y='60.02' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='15.62px' lengthAdjust='spacingAndGlyphs'>40%</text>
+<line x1='33.00' y1='46.00' x2='310.00' y2='46.00' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='28.60' y='48.68' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='15.62px' lengthAdjust='spacingAndGlyphs'>60%</text>
+<text x='38.77' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='23.17px' lengthAdjust='spacingAndGlyphs'>Oct '24</text>
+<text x='84.94' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.41px' lengthAdjust='spacingAndGlyphs'>Feb '25</text>
+<text x='131.10' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='23.59px' lengthAdjust='spacingAndGlyphs'>Jun '25</text>
+<text x='177.27' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='23.17px' lengthAdjust='spacingAndGlyphs'>Oct '25</text>
+<text x='223.44' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.41px' lengthAdjust='spacingAndGlyphs'>Feb '26</text>
+<text x='269.60' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='23.59px' lengthAdjust='spacingAndGlyphs'>Jun '26</text>
+<text x='304.23' y='126.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.81px' lengthAdjust='spacingAndGlyphs'>Sep '26</text>
+<polyline points='38.77,80.08 50.31,86.81 61.85,92.09 73.40,93.10 84.94,90.35 96.48,88.75 108.02,86.39 119.56,86.04 131.10,86.66 142.65,84.25 154.19,86.74 165.73,88.04 177.27,93.69 188.81,94.15 200.35,89.10 211.90,85.47 223.44,89.56 234.98,88.44 246.52,88.01 258.06,83.59 269.60,81.93 281.15,85.16 292.69,82.75 304.23,80.66 ' style='stroke-width: 1.50; stroke: #114B70;' />
+<circle cx='304.23' cy='80.66' r='2.45' style='stroke-width: 0.52; stroke: #FFFFFF; fill: #114B70;' />
+<polyline points='38.77,86.65 50.31,91.91 61.85,110.38 73.40,108.98 84.94,109.03 96.48,107.39 108.02,98.31 119.56,83.36 131.10,88.09 142.65,86.30 154.19,91.97 165.73,94.48 177.27,90.10 188.81,95.91 200.35,91.80 211.90,96.94 223.44,96.63 234.98,95.24 246.52,94.64 258.06,100.66 269.60,92.37 281.15,96.34 292.69,91.45 304.23,86.23 ' style='stroke-width: 1.50; stroke: #AD382B;' />
+<circle cx='304.23' cy='86.23' r='2.45' style='stroke-width: 0.52; stroke: #FFFFFF; fill: #AD382B;' />
+<polyline points='38.77,55.40 50.31,61.53 61.85,60.25 73.40,61.46 84.94,70.57 96.48,73.18 108.02,81.01 119.56,87.59 131.10,89.77 142.65,87.32 154.19,93.98 165.73,94.41 177.27,91.71 188.81,86.32 200.35,80.68 211.90,85.60 223.44,89.20 234.98,86.90 246.52,85.33 258.06,82.49 269.60,78.63 281.15,82.11 292.69,76.85 304.23,73.45 ' style='stroke-width: 1.50; stroke: #63717B;' />
+<circle cx='304.23' cy='73.45' r='2.45' style='stroke-width: 0.52; stroke: #FFFFFF; fill: #63717B;' />
+<text x='328.00' y='37.90' style='font-size: 8.45px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='115.31px' lengthAdjust='spacingAndGlyphs'>12 months through Sep 2026</text>
+<rect x='328.00' y='43.00' width='212.00' height='13.50' style='stroke-width: 0.52; stroke: none; fill: #29333A;' />
+<text x='333.00' y='52.46' style='font-size: 7.90px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='32.03px' lengthAdjust='spacingAndGlyphs'>Measure</text>
+<text x='449.00' y='52.43' text-anchor='end' style='font-size: 7.80px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='18.20px' lengthAdjust='spacingAndGlyphs'>Prior</text>
+<text x='493.00' y='52.43' text-anchor='end' style='font-size: 7.80px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='22.98px' lengthAdjust='spacingAndGlyphs'>Latest</text>
+<text x='535.00' y='52.43' text-anchor='end' style='font-size: 7.80px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='12.58px' lengthAdjust='spacingAndGlyphs'>Y/Y</text>
+<rect x='328.00' y='56.50' width='212.00' height='10.64' style='stroke-width: 0.52; stroke: none; fill: #E6EFF4;' />
+<text x='333.00' y='64.64' style='font-size: 8.20px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='57.77px' lengthAdjust='spacingAndGlyphs'>EU27 HES (€B)</text>
+<text x='449.00' y='64.62' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='24.92px' lengthAdjust='spacingAndGlyphs'>€3.768</text>
+<text x='493.00' y='64.68' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='25.36px' lengthAdjust='spacingAndGlyphs'>€3.724</text>
+<text x='535.00' y='64.62' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #114B70; font-family: "Liberation Sans";' textLength='21.27px' lengthAdjust='spacingAndGlyphs'>-1.2%</text>
+<line x1='328.00' y1='67.14' x2='540.00' y2='67.14' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<rect x='328.00' y='67.14' width='212.00' height='10.64' style='stroke-width: 0.52; stroke: none; fill: #F3F5F6;' />
+<text x='333.00' y='75.28' style='font-size: 8.20px;fill: #1C2127; font-family: "Liberation Sans";' textLength='60.47px' lengthAdjust='spacingAndGlyphs'>Health total (€M)</text>
+<text x='449.00' y='75.27' text-anchor='end' style='font-size: 8.15px;fill: #495663; font-family: "Liberation Sans";' textLength='24.92px' lengthAdjust='spacingAndGlyphs'>€641.5</text>
+<text x='493.00' y='75.32' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='25.36px' lengthAdjust='spacingAndGlyphs'>€571.0</text>
+<text x='535.00' y='75.27' text-anchor='end' style='font-size: 8.15px;fill: #1C2127; font-family: "Liberation Sans";' textLength='25.19px' lengthAdjust='spacingAndGlyphs'>-11.0%</text>
+<line x1='328.00' y1='77.79' x2='540.00' y2='77.79' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<rect x='328.00' y='77.79' width='212.00' height='10.64' style='stroke-width: 0.52; stroke: none; fill: #E6EFF4;' />
+<text x='333.00' y='85.92' style='font-size: 8.20px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='54.09px' lengthAdjust='spacingAndGlyphs'>UK leads (£M)</text>
+<text x='449.00' y='85.91' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='24.92px' lengthAdjust='spacingAndGlyphs'>£654.1</text>
+<text x='493.00' y='85.96' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='25.36px' lengthAdjust='spacingAndGlyphs'>£729.7</text>
+<text x='535.00' y='85.91' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #114B70; font-family: "Liberation Sans";' textLength='27.39px' lengthAdjust='spacingAndGlyphs'>+11.6%</text>
+<line x1='328.00' y1='88.43' x2='540.00' y2='88.43' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<rect x='328.00' y='88.43' width='212.00' height='10.64' style='stroke-width: 0.52; stroke: none; fill: #E6EFF4;' />
+<text x='333.00' y='96.57' style='font-size: 8.20px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='63.20px' lengthAdjust='spacingAndGlyphs'>Health HES (€M)</text>
+<text x='449.00' y='96.55' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='24.92px' lengthAdjust='spacingAndGlyphs'>€334.6</text>
+<text x='493.00' y='96.60' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='25.36px' lengthAdjust='spacingAndGlyphs'>€276.5</text>
+<text x='535.00' y='96.55' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #114B70; font-family: "Liberation Sans";' textLength='25.80px' lengthAdjust='spacingAndGlyphs'>-17.4%</text>
+<line x1='328.00' y1='99.07' x2='540.00' y2='99.07' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='333.00' y='107.21' style='font-size: 8.20px;fill: #1C2127; font-family: "Liberation Sans";' textLength='62.28px' lengthAdjust='spacingAndGlyphs'>Health REC (€M)</text>
+<text x='449.00' y='107.19' text-anchor='end' style='font-size: 8.15px;fill: #495663; font-family: "Liberation Sans";' textLength='24.92px' lengthAdjust='spacingAndGlyphs'>€306.9</text>
+<text x='493.00' y='107.25' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='25.36px' lengthAdjust='spacingAndGlyphs'>€294.6</text>
+<text x='535.00' y='107.19' text-anchor='end' style='font-size: 8.15px;fill: #1C2127; font-family: "Liberation Sans";' textLength='21.27px' lengthAdjust='spacingAndGlyphs'>-4.0%</text>
+<line x1='328.00' y1='109.71' x2='540.00' y2='109.71' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<rect x='328.00' y='109.71' width='212.00' height='10.64' style='stroke-width: 0.52; stroke: none; fill: #E6EFF4;' />
+<text x='333.00' y='117.85' style='font-size: 8.20px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='59.11px' lengthAdjust='spacingAndGlyphs'>Health projects</text>
+<text x='449.00' y='117.84' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='13.59px' lengthAdjust='spacingAndGlyphs'>163</text>
+<text x='493.00' y='117.89' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='13.83px' lengthAdjust='spacingAndGlyphs'>168</text>
+<text x='535.00' y='117.84' text-anchor='end' style='font-size: 8.15px; font-weight: bold;fill: #114B70; font-family: "Liberation Sans";' textLength='23.31px' lengthAdjust='spacingAndGlyphs'>+3.1%</text>
+<line x1='328.00' y1='120.36' x2='540.00' y2='120.36' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='333.00' y='128.49' style='font-size: 8.20px;fill: #1C2127; font-family: "Liberation Sans";' textLength='60.92px' lengthAdjust='spacingAndGlyphs'>Health recipients</text>
+<text x='449.00' y='128.48' text-anchor='end' style='font-size: 8.15px;fill: #495663; font-family: "Liberation Sans";' textLength='13.59px' lengthAdjust='spacingAndGlyphs'>557</text>
+<text x='493.00' y='128.53' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='13.38px' lengthAdjust='spacingAndGlyphs'>511</text>
+<text x='535.00' y='128.48' text-anchor='end' style='font-size: 8.15px;fill: #1C2127; font-family: "Liberation Sans";' textLength='21.27px' lengthAdjust='spacingAndGlyphs'>-8.3%</text>
+<line x1='328.00' y1='131.00' x2='540.00' y2='131.00' style='stroke-width: 0.67; stroke: #9CA7AE; stroke-linecap: butt;' />
+<line x1='4.00' y1='136.00' x2='540.00' y2='136.00' style='stroke-width: 0.39; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='4.00' y='147.21' style='font-size: 7.90px; font-style: italic;fill: #495663; font-family: "Liberation Sans";' textLength='341.69px' lengthAdjust='spacingAndGlyphs'>Source   EC CORDIS, Horizon Europe by signature. UKRI, academic MR and BB awards by start.</text>
+<text x='4.00' y='158.21' style='font-size: 7.90px;fill: #495663; font-family: "Liberation Sans";' textLength='400.97px' lengthAdjust='spacingAndGlyphs'>HES covers education across all fields. Health combines education and research organisations (REC) in the EU27.</text>
+</g>
+</g>
+</svg>

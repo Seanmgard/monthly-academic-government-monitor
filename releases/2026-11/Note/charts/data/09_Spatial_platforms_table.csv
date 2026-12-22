@@ -1,0 +1,4 @@
+metric,unit,prior,current,yoy,delta
+Visium,count,48,93,0.9375,45
+Xenium,count,16,56,2.5,40
+CosMx / GeoMx,count,22,52,1.3636363636363638,30

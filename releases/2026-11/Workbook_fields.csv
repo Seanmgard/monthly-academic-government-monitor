@@ -1,0 +1,140 @@
+sheet,table,position,field,stored_as,format
+PubMed,tblPubMed,1,month,date,month
+PubMed,tblPubMed,2,pmid,character,id
+PubMed,tblPubMed,3,in_panel,logical,flag
+PubMed,tblPubMed,4,topics,character,text
+PubMed,tblPubMed,5,named,character,text
+PubMed,tblPubMed,6,named_tickers,character,text
+PubMed,tblPubMed,7,watch_tickers,character,text
+PubMed,tblPubMed,8,title,character,text
+PubMed,tblPubMed,9,journal,character,text
+PubMed,tblPubMed,10,edat,date,date
+PubMed,tblPubMed,11,first_author,character,text
+PubMed,tblPubMed,12,workflows,character,text
+PubMed,tblPubMed,13,search_ids,character,text
+PubMed,tblPubMed,14,grant_ids,character,text
+PubMed,tblPubMed,15,matched_cores,character,text
+PubMed,tblPubMed,16,grant_agencies,character,text
+PubMed,tblPubMed,17,first_affiliation,character,text
+PubMed,tblPubMed,18,mesh,character,text
+PubMed,tblPubMed,19,types,character,text
+PubMed,tblPubMed,20,review_article,logical,flag
+PubMed,tblPubMed,21,preprint,logical,flag
+PubMed,tblPubMed,22,notice,logical,flag
+PubMed,tblPubMed,23,corrections,character,text
+PubMed,tblPubMed,24,older_deposit,logical,flag
+PubMed,tblPubMed,25,comparison,logical,flag
+PubMed,tblPubMed,26,clinical_evidence,logical,flag
+PubMed,tblPubMed,27,epub,date,date
+PubMed,tblPubMed,28,issue_date,character,text
+PubMed,tblPubMed,29,doi,character,text
+PubMed,tblPubMed,30,url,character,text
+NIH,tblNIH,1,month,date,month
+NIH,tblNIH,2,appl_id,character,id
+NIH,tblNIH,3,award_usd,number,money
+NIH,tblNIH,4,org,character,text
+NIH,tblNIH,5,institute,character,text
+NIH,tblNIH,6,activity,character,text
+NIH,tblNIH,7,mechanism,character,text
+NIH,tblNIH,8,type,character,text
+NIH,tblNIH,9,myf,character,text
+NIH,tblNIH,10,core,character,text
+NIH,tblNIH,11,notice,date,date
+NIH,tblNIH,12,fy,number,year
+NIH,tblNIH,13,project,character,text
+NIH,tblNIH,14,title,character,text
+NIH,tblNIH,15,org_id,character,text
+NIH,tblNIH,16,state,character,text
+NIH,tblNIH,17,country,character,text
+NIH,tblNIH,18,org_class,character,text
+NIH,tblNIH,19,org_type,character,text
+NIH,tblNIH,20,cohort_rank,number,integer
+NIH,tblNIH,21,direct_usd,number,money
+NIH,tblNIH,22,indirect_usd,number,money
+NIH,tblNIH,23,funding,character,text
+NIH,tblNIH,24,technology,character,text
+NIH,tblNIH,25,platform,character,text
+NIH,tblNIH,26,replace_upgrade,logical,flag
+NIH,tblNIH,27,project_start,date,date
+NIH,tblNIH,28,project_end,date,date
+NIH,tblNIH,29,budget_start,date,date
+NIH,tblNIH,30,budget_end,date,date
+NIH,tblNIH,31,contact_pi_id,character,text
+NIH,tblNIH,32,pi_ids,character,text
+NIH,tblNIH,33,opportunity,character,text
+NSF,tblNSF,1,month,date,month
+NSF,tblNSF,2,award_id,character,id
+NSF,tblNSF,3,org,character,text
+NSF,tblNSF,4,program,character,text
+NSF,tblNSF,5,mri,logical,flag
+NSF,tblNSF,6,estimated_cost_usd,number,money
+NSF,tblNSF,7,cumulative_obligations_usd,number,money
+NSF,tblNSF,8,award_date,date,date
+NSF,tblNSF,9,transaction,character,text
+NSF,tblNSF,10,title,character,text
+NSF,tblNSF,11,url,character,text
+Contracts,tblContracts,1,month,date,month
+Contracts,tblContracts,2,department,character,id
+Contracts,tblContracts,3,obligation_usd,number,money
+Contracts,tblContracts,4,supplier,character,text
+Contracts,tblContracts,5,recipient,character,text
+Contracts,tblContracts,6,agency,character,text
+Contracts,tblContracts,7,action_date,date,date
+Contracts,tblContracts,8,award_id,character,id
+Contracts,tblContracts,9,modification,character,text
+Contracts,tblContracts,10,award_type,character,text
+Contracts,tblContracts,11,psc,character,text
+Contracts,tblContracts,12,uei,character,text
+Contracts,tblContracts,13,description,character,text
+Contracts,tblContracts,14,award_key,character,text
+Contracts,tblContracts,15,url,character,text
+US monthly,tblUSMonthly,1,month,date,month
+US monthly,tblUSMonthly,2,nih_net_outlays_usd,number,money
+US monthly,tblUSMonthly,3,pubmed_entries,number,integer
+US monthly,tblUSMonthly,4,nsf_awards,number,integer
+US monthly,tblUSMonthly,5,contract_actions,number,integer
+US monthly,tblUSMonthly,6,contract_obligations_usd,number,money
+US monthly,tblUSMonthly,7,nih_gross_outlays_usd,number,money
+US monthly,tblUSMonthly,8,nih_fytd_usd,number,money
+US monthly,tblUSMonthly,9,nih_prior_fytd_usd,number,money
+US monthly,tblUSMonthly,10,fy,number,year
+US monthly,tblUSMonthly,11,treasury_line,character,text
+European grants,tblEuropeanGrants,1,month,date,month
+European grants,tblEuropeanGrants,2,source,character,id
+European grants,tblEuropeanGrants,3,country,character,text
+European grants,tblEuropeanGrants,4,amount_eur,number,money
+European grants,tblEuropeanGrants,5,amount_gbp,number,money
+European grants,tblEuropeanGrants,6,institution,character,text
+European grants,tblEuropeanGrants,7,sector,character,text
+European grants,tblEuropeanGrants,8,horizon_health,logical,flag
+European grants,tblEuropeanGrants,9,event_date,date,date
+European grants,tblEuropeanGrants,10,basis,character,text
+European grants,tblEuropeanGrants,11,project_id,character,text
+European grants,tblEuropeanGrants,12,org_id,character,text
+European grants,tblEuropeanGrants,13,reference,character,text
+European grants,tblEuropeanGrants,14,role,character,text
+European grants,tblEuropeanGrants,15,programme,character,text
+European grants,tblEuropeanGrants,16,funder,character,text
+European grants,tblEuropeanGrants,17,reference_institute,character,text
+European grants,tblEuropeanGrants,18,inserm_link,logical,flag
+European grants,tblEuropeanGrants,19,status,character,text
+European grants,tblEuropeanGrants,20,url,character,text
+EU funding,tblEUFunding,1,country,character,text
+EU funding,tblEUFunding,2,period,character,text
+EU funding,tblEUFunding,3,category,character,text
+EU funding,tblEUFunding,4,series,character,text
+EU funding,tblEUFunding,5,amount,number,money
+EU funding,tblEUFunding,6,currency,character,text
+EU funding,tblEUFunding,7,measure,character,text
+EU funding,tblEUFunding,8,source,character,id
+EU funding,tblEUFunding,9,frequency,character,text
+EU funding,tblEUFunding,10,basis,character,text
+EU funding,tblEUFunding,11,sector,character,text
+EU funding,tblEUFunding,12,detail,character,text
+EU funding,tblEUFunding,13,eligible,logical,flag
+EU funding,tblEUFunding,14,national_headline,logical,flag
+EU funding,tblEUFunding,15,flag,character,text
+EU funding,tblEUFunding,16,records,number,integer
+EU funding,tblEUFunding,17,reported,number,integer
+EU funding,tblEUFunding,18,country_name,character,text
+EU funding,tblEUFunding,19,updated,date,date

@@ -1,0 +1,40 @@
+# Local credentials, overrides and RStudio state
+.Renviron*
+.Rprofile
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+credentials.*
+secrets.*
+.netrc
+.httr-oauth
+.gh/
+.config/
+.ssh/
+.DS_Store
+Thumbs.db
+~$*
+__pycache__/
+*.pyc
+
+# API responses can contain abstracts, headers and private configuration.
+cache/
+.cache/
+output/
+example/
+eu_output/
+eu_snapshot/
+rebuild/
+*.log
+*.tmp
+*.bak
+# Track only the original offline reference by default.
+/snapshot/*
+!/snapshot/2026-11/

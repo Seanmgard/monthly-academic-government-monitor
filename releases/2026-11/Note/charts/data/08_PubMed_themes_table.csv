@@ -1,0 +1,7 @@
+metric,unit,prior,current,yoy,delta
+Spatial RNA,count,692,1293,0.8684971098265897,601
+Long reads,count,486,584,0.2016460905349795,98
+Liquid biopsy MRD,count,79,209,1.6455696202531644,130
+DIA proteomics,count,112,202,0.8035714285714286,90
+Cell therapy mfg.,count,144,280,0.9444444444444444,136
+Multi-cancer tests,count,23,37,0.6086956521739131,14

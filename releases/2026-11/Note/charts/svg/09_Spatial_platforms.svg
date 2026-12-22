@@ -1,0 +1,95 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='544.00pt' height='223.00pt' viewBox='0 0 544.00 223.00'>
+<g class='svglite'>
+<defs>
+  <style type='text/css'><![CDATA[
+    .svglite line, .svglite polyline, .svglite polygon, .svglite path, .svglite rect, .svglite circle {
+      fill: none;
+      stroke: #000000;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-miterlimit: 10.00;
+    }
+    .svglite text {
+      white-space: pre;
+    }
+    .svglite g.glyphgroup path {
+      fill: inherit;
+      stroke: none;
+    }
+  ]]></style>
+</defs>
+<rect width='100%' height='100%' style='stroke: none; fill: #FFFFFF;'/>
+<defs>
+  <clipPath id='cpMC4wMHw1NDQuMDB8MC4wMHwyMjMuMDA='>
+    <rect x='0.00' y='0.00' width='544.00' height='223.00' />
+  </clipPath>
+</defs>
+<g clip-path='url(#cpMC4wMHw1NDQuMDB8MC4wMHwyMjMuMDA=)'>
+<text x='4.00' y='16.38' style='font-size: 11.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='266.86px' lengthAdjust='spacingAndGlyphs'>Figure 9. Spatial Platforms in Published Research</text>
+<text x='495.75' y='15.65' text-anchor='end' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='59.31px' lengthAdjust='spacingAndGlyphs'>Visium · 3M Y/Y</text>
+<text x='540.00' y='16.25' text-anchor='end' style='font-size: 11.20px; font-weight: bold;fill: #114B70; font-family: "Liberation Sans";' textLength='38.25px' lengthAdjust='spacingAndGlyphs'>+93.8%</text>
+<line x1='4.00' y1='22.00' x2='540.00' y2='22.00' style='stroke-width: 0.60; stroke: #88969F; stroke-linecap: butt;' />
+<line x1='4.00' y1='35.00' x2='16.00' y2='35.00' style='stroke-width: 1.72; stroke: #114B70; stroke-linecap: butt;' />
+<circle cx='10.00' cy='35.00' r='1.85' style='stroke-width: 0.64; stroke: none; fill: #114B70;' />
+<text x='20.00' y='37.55' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='26.09px' lengthAdjust='spacingAndGlyphs'>Visium</text>
+<line x1='61.09' y1='35.00' x2='73.09' y2='35.00' style='stroke-width: 1.72; stroke: #C14030; stroke-linecap: butt;' />
+<circle cx='67.09' cy='35.00' r='1.85' style='stroke-width: 0.64; stroke: none; fill: #C14030;' />
+<text x='77.09' y='37.55' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='28.91px' lengthAdjust='spacingAndGlyphs'>Xenium</text>
+<line x1='121.00' y1='35.00' x2='133.00' y2='35.00' style='stroke-width: 1.72; stroke: #626970; stroke-linecap: butt;' />
+<circle cx='127.00' cy='35.00' r='1.85' style='stroke-width: 0.64; stroke: none; fill: #626970;' />
+<text x='137.00' y='37.55' style='font-size: 8.00px; font-weight: bold;fill: #495663; font-family: "Liberation Sans";' textLength='59.59px' lengthAdjust='spacingAndGlyphs'>CosMx / GeoMx</text>
+<text x='310.00' y='37.73' text-anchor='end' style='font-size: 7.95px;fill: #495663; font-family: "Liberation Sans";' textLength='37.53px' lengthAdjust='spacingAndGlyphs'>Rolling 3M</text>
+<line x1='26.00' y1='168.00' x2='310.00' y2='168.00' style='stroke-width: 0.71; stroke: #99A5AE; stroke-linecap: butt;' />
+<text x='21.60' y='170.68' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='4.34px' lengthAdjust='spacingAndGlyphs'>0</text>
+<line x1='26.00' y1='144.40' x2='310.00' y2='144.40' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='21.60' y='147.08' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='8.69px' lengthAdjust='spacingAndGlyphs'>20</text>
+<line x1='26.00' y1='120.80' x2='310.00' y2='120.80' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='21.60' y='123.48' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='8.69px' lengthAdjust='spacingAndGlyphs'>40</text>
+<line x1='26.00' y1='97.20' x2='310.00' y2='97.20' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='21.60' y='99.88' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='8.69px' lengthAdjust='spacingAndGlyphs'>60</text>
+<line x1='26.00' y1='73.60' x2='310.00' y2='73.60' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='21.60' y='76.28' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='8.69px' lengthAdjust='spacingAndGlyphs'>80</text>
+<line x1='26.00' y1='50.00' x2='310.00' y2='50.00' style='stroke-width: 0.45; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='21.60' y='52.68' text-anchor='end' style='font-size: 7.80px;fill: #495663; font-family: "Liberation Sans";' textLength='13.03px' lengthAdjust='spacingAndGlyphs'>100</text>
+<text x='31.92' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.83px' lengthAdjust='spacingAndGlyphs'>Dec '24</text>
+<text x='79.25' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='23.17px' lengthAdjust='spacingAndGlyphs'>Apr '25</text>
+<text x='126.58' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.81px' lengthAdjust='spacingAndGlyphs'>Aug '25</text>
+<text x='173.92' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.83px' lengthAdjust='spacingAndGlyphs'>Dec '25</text>
+<text x='221.25' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='23.17px' lengthAdjust='spacingAndGlyphs'>Apr '26</text>
+<text x='268.58' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.81px' lengthAdjust='spacingAndGlyphs'>Aug '26</text>
+<text x='304.08' y='180.54' text-anchor='middle' style='font-size: 7.40px;fill: #495663; font-family: "Liberation Sans";' textLength='24.83px' lengthAdjust='spacingAndGlyphs'>Nov '26</text>
+<polyline points='31.92,137.32 43.75,139.68 55.58,144.40 67.42,144.40 79.25,140.86 91.08,133.78 102.92,129.06 114.75,123.16 126.58,119.62 138.42,120.80 150.25,118.44 162.08,111.36 173.92,106.64 185.75,106.64 197.58,110.18 209.42,112.54 221.25,117.26 233.08,116.08 244.92,107.82 256.75,92.48 268.58,101.92 280.42,83.04 292.25,86.58 304.08,58.26 ' style='stroke-width: 1.80; stroke: #114B70;' />
+<circle cx='304.08' cy='58.26' r='2.45' style='stroke-width: 0.52; stroke: #FFFFFF; fill: #114B70;' />
+<polyline points='31.92,165.64 43.75,157.38 55.58,157.38 67.42,151.48 79.25,159.74 91.08,159.74 102.92,162.10 114.75,158.56 126.58,155.02 138.42,152.66 150.25,151.48 162.08,149.12 173.92,150.30 185.75,144.40 197.58,139.68 209.42,138.50 221.25,133.78 233.08,130.24 244.92,125.52 256.75,121.98 268.58,126.70 280.42,112.54 292.25,109.00 304.08,101.92 ' style='stroke-width: 1.80; stroke: #C14030;' />
+<circle cx='304.08' cy='101.92' r='2.45' style='stroke-width: 0.52; stroke: #FFFFFF; fill: #C14030;' />
+<polyline points='31.92,144.40 43.75,142.04 55.58,138.50 67.42,137.32 79.25,142.04 91.08,145.58 102.92,143.22 114.75,140.86 126.58,134.96 138.42,138.50 150.25,139.68 162.08,142.04 173.92,136.14 185.75,121.98 197.58,118.44 209.42,120.80 221.25,127.88 233.08,123.16 244.92,124.34 256.75,114.90 268.58,120.80 280.42,110.18 292.25,113.72 304.08,106.64 ' style='stroke-width: 1.80; stroke: #626970;' />
+<circle cx='304.08' cy='106.64' r='2.45' style='stroke-width: 0.52; stroke: #FFFFFF; fill: #626970;' />
+<text x='328.00' y='37.90' style='font-size: 8.45px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='57.66px' lengthAdjust='spacingAndGlyphs'>Platform  /  3M</text>
+<rect x='328.00' y='48.00' width='212.00' height='16.50' style='stroke-width: 0.52; stroke: none; fill: #29333A;' />
+<text x='333.00' y='58.96' style='font-size: 7.90px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='32.03px' lengthAdjust='spacingAndGlyphs'>Measure</text>
+<text x='456.00' y='58.93' text-anchor='end' style='font-size: 7.80px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='18.20px' lengthAdjust='spacingAndGlyphs'>Prior</text>
+<text x='493.00' y='58.93' text-anchor='end' style='font-size: 7.80px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='22.98px' lengthAdjust='spacingAndGlyphs'>Latest</text>
+<text x='535.00' y='58.93' text-anchor='end' style='font-size: 7.80px; font-weight: bold;fill: #FFFFFF; font-family: "Liberation Sans";' textLength='12.58px' lengthAdjust='spacingAndGlyphs'>Y/Y</text>
+<text x='333.00' y='78.32' style='font-size: 8.20px;fill: #1C2127; font-family: "Liberation Sans";' textLength='24.41px' lengthAdjust='spacingAndGlyphs'>Visium</text>
+<text x='456.00' y='78.30' text-anchor='end' style='font-size: 8.15px;fill: #495663; font-family: "Liberation Sans";' textLength='9.06px' lengthAdjust='spacingAndGlyphs'>48</text>
+<text x='493.00' y='78.35' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='9.22px' lengthAdjust='spacingAndGlyphs'>93</text>
+<text x='535.00' y='78.30' text-anchor='end' style='font-size: 8.15px;fill: #1C2127; font-family: "Liberation Sans";' textLength='27.84px' lengthAdjust='spacingAndGlyphs'>+93.8%</text>
+<line x1='328.00' y1='86.50' x2='540.00' y2='86.50' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<rect x='328.00' y='86.50' width='212.00' height='22.00' style='stroke-width: 0.52; stroke: none; fill: #F3F5F6;' />
+<text x='333.00' y='100.32' style='font-size: 8.20px;fill: #1C2127; font-family: "Liberation Sans";' textLength='27.73px' lengthAdjust='spacingAndGlyphs'>Xenium</text>
+<text x='456.00' y='100.30' text-anchor='end' style='font-size: 8.15px;fill: #495663; font-family: "Liberation Sans";' textLength='9.06px' lengthAdjust='spacingAndGlyphs'>16</text>
+<text x='493.00' y='100.35' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='9.22px' lengthAdjust='spacingAndGlyphs'>56</text>
+<text x='535.00' y='100.30' text-anchor='end' style='font-size: 8.15px;fill: #1C2127; font-family: "Liberation Sans";' textLength='32.38px' lengthAdjust='spacingAndGlyphs'>+250.0%</text>
+<line x1='328.00' y1='108.50' x2='540.00' y2='108.50' style='stroke-width: 0.35; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='333.00' y='122.32' style='font-size: 8.20px;fill: #1C2127; font-family: "Liberation Sans";' textLength='58.67px' lengthAdjust='spacingAndGlyphs'>CosMx / GeoMx</text>
+<text x='456.00' y='122.30' text-anchor='end' style='font-size: 8.15px;fill: #495663; font-family: "Liberation Sans";' textLength='9.06px' lengthAdjust='spacingAndGlyphs'>22</text>
+<text x='493.00' y='122.35' text-anchor='end' style='font-size: 8.30px; font-weight: bold;fill: #1C2127; font-family: "Liberation Sans";' textLength='9.22px' lengthAdjust='spacingAndGlyphs'>52</text>
+<text x='535.00' y='122.30' text-anchor='end' style='font-size: 8.15px;fill: #1C2127; font-family: "Liberation Sans";' textLength='32.38px' lengthAdjust='spacingAndGlyphs'>+136.4%</text>
+<line x1='328.00' y1='130.50' x2='540.00' y2='130.50' style='stroke-width: 0.67; stroke: #9CA7AE; stroke-linecap: butt;' />
+<line x1='4.00' y1='190.00' x2='540.00' y2='190.00' style='stroke-width: 0.39; stroke: #D6DCE0; stroke-linecap: butt;' />
+<text x='4.00' y='201.21' style='font-size: 7.90px; font-style: italic;fill: #495663; font-family: "Liberation Sans";' textLength='383.64px' lengthAdjust='spacingAndGlyphs'>Source   PubMed, NCBI E-utilities. Distinct records by entry date. A paper can match several named products.</text>
+<text x='4.00' y='212.21' style='font-size: 7.90px;fill: #495663; font-family: "Liberation Sans";' textLength='401.67px' lengthAdjust='spacingAndGlyphs'>Mentions can reflect research on existing datasets. They provide no direct measure of placements or market share.</text>
+</g>
+</g>
+</svg>

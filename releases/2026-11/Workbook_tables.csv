@@ -1,0 +1,8 @@
+sheet,table,rows,columns,first_period,last_period,observation
+PubMed,tblPubMed,54099,30,2023-10,2026-11,One search-matched article per PMID. Filter in_panel for the note.
+NIH,tblNIH,179635,33,2023-10,2026-11,One eligible parent grant notice per application ID. S10 is included.
+NSF,tblNSF,27831,11,2023-10,2026-11,One award per NSF ID. Obligations are cumulative.
+Contracts,tblContracts,15056,15,2023-10,2026-11,One signed action. Negative modifications reduce obligations.
+US monthly,tblUSMonthly,38,11,2023-10,2026-11,"One calendar month. Treasury, PubMed, NSF and USAspending monthly inputs."
+European grants,tblEuropeanGrants,62919,20,2022-10,2026-09,One reported allocation or grant. Filter source before summing within a currency.
+EU funding,tblEUFunding,7271,19,2016,2027,"One series per country, native period, sector, basis and detail. Filter before aggregating."
