@@ -1,6 +1,6 @@
 # Add standard PDF URI links, navigation, metadata and page bookmarks without Python.
 # Operates only on the monitor's own unencrypted, fixed-size cairo PDF after qpdf normalization.
-pdf_links<-function(f,links,title,chapters=c("Takeaways","1-3  NIH and PubMed","4-6  Grants and instruments","7-10  Lab contracts, publications and Europe")) {
+pdf_links<-function(f,links,title,chapters=c("Takeaways","1-3  NIH and PubMed","4-6  Grants and instruments","7-10  Lab contracts, publications and Europe"),page_height=792) {
   tmp<-tempfile(fileext=".pdf");on.exit(unlink(tmp),add=TRUE)
   qpdf::pdf_subset(f,pages=seq_along(chapters),output=tmp)
   raw<-readBin(tmp,"raw",n=file.size(tmp))
@@ -43,7 +43,7 @@ pdf_links<-function(f,links,title,chapters=c("Takeaways","1-3  NIH and PubMed","
         stopif(!startsWith(x$to,"https://")||grepl("[()\\\\]",x$to),"Invalid PDF source link")
         paste0("/A << /S /URI /URI (",x$to,") >>")
       }
-      box<-paste(sprintf("%.2f",c(rc[1],792-rc[4],rc[3],792-rc[2])),collapse=" ")
+      box<-paste(sprintf("%.2f",c(rc[1],page_height-rc[4],rc[3],page_height-rc[2])),collapse=" ")
       addobj(paste0("<< /Type /Annot /Subtype /Link /Rect [",box,"] /Border [0 0 0] ",act," >>"))
     })
     addfield(page_ids[pg],paste0("/Annots [",paste(ref(ids),collapse=" "),"]"))

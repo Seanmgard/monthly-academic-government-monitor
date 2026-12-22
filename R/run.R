@@ -62,9 +62,10 @@ render_issue <- function(ctx,note,europe){
   artwork(ctx,charts)
   lead<-if(ctx$reviewed)"" else "DRAFT_"
   base<-file.path(note,paste0(lead,"Academic_Government_Monitor_",ctx$end))
-  note_pdf(ctx,paste0(base,".pdf"))
-  note_word(ctx,paste0(base,".docx"),charts)
-  note_web(ctx,paste0(base,".html"),charts)
+  deck_render(ctx,note,base)
+  base_brief<-file.path(note,paste0(lead,"Academic_Government_Brief_",ctx$end))
+  note_word(ctx,paste0(base_brief,".docx"),charts)
+  note_web(ctx,paste0(base_brief,".html"),charts)
   europe_page(ctx,file.path(europe,paste0(lead,"European_Academic_Funding_",ctx$end,".pdf")))
   institutes_page(ctx,file.path(europe,paste0(lead,"Health_Institute_Funding_",ctx$end,".pdf")))
   state_pages(ctx,file.path(europe,paste0(lead,eu27_name(ctx),".pdf")))
@@ -131,6 +132,10 @@ run_monitor<-function(mode=c("replay","refresh"),end=NULL,inputs="inputs",output
   prior_id<-if(!is.null(prior)&&file.exists(file.path(prior,"Run_ID.txt")))
     readLines(file.path(prior,"Run_ID.txt"),n=1L,warn=FALSE) else "none"
   z<-source_tables(s,d,ctx,prior)
+  if(!data_only){
+    custom<-if(mode=="replay")file.path(issues,paste0(end,"_slides.csv")) else NULL
+    ctx<-deck_attach(ctx,z,s,custom)
+  }
   if(nrow(z$revisions))z$revisions$previous_run<-prior_id
   failed<-filter(z$validation,result!="PASS")
   stopif(nrow(failed)>0,"Review the following data checks: ",paste(failed$check,collapse=", "))
@@ -150,6 +155,7 @@ run_monitor<-function(mode=c("replay","refresh"),end=NULL,inputs="inputs",output
       paste("Inputs SHA256",s$cfg$fingerprint),paste("Issue key",ctx$key),
       paste("Earlier issue",prior_id),paste("Checks",nrow(z$validation)),
       paste("Excel history in months",if(is.null(excel_months))"all" else excel_months),
+      paste("NIH text through",if(is.null(s$mention_asof))s$core_asof else s$mention_asof),
       paste("Data only",data_only),paste("Reviewed example",ctx$reviewed),
       grep("^(BLAS|LAPACK)",capture.output(sessionInfo()),value=TRUE,invert=TRUE)),file.path(aux,"build.txt"))
   saveRDS(ctx,file.path(aux,"issue.rds"))

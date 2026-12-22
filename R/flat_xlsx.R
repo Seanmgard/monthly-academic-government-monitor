@@ -14,7 +14,7 @@ data_kind <- function(x,key) {
   stop("Unexpected field type in ",key)
 }
 data_width <- function(key,kind){
-  size<-c(month=14,pmid=15,appl_id=16,in_panel=14,topics=34,named=28,named_tickers=19,
+  size<-c(grant_mentions=35,platform_owners=24,month=14,pmid=15,appl_id=16,in_panel=14,topics=34,named=28,named_tickers=19,
       watch_tickers=22,workflows=25,title=61,journal=35,first_author=24,first_affiliation=55,
       grant_ids=40,matched_cores=35,grant_agencies=33,mesh=46,doi=37,types=32,url=45,
       project=23,core=18,org=43,org_id=20,institute=14,org_class=34,activity=13,

@@ -1,6 +1,13 @@
 # November 2026 issue
 
-The Excel workbooks contain data only. The [PDF](Note/Academic_Government_Monitor_2026-11.pdf), [Word file](Note/Academic_Government_Monitor_2026-11.docx) and [standalone HTML](Note/Academic_Government_Monitor_2026-11.html) contain the takeaways and charts. Download the HTML file before opening it.
+[Open the main PDF](Note/Academic_Government_Monitor_2026-11.pdf) or [download the editable PowerPoint](Note/Academic_Government_Monitor_2026-11.pptx). The slide report opens with investment takeaways, then covers US cash and grant funding, procurement, publication trends and the EU. The final two exhibits compare EU27 Health allocations with national funding.
+
+## Slide data
+
+- [Chart data](Note/Exhibits/Chart_series.csv) and [comparison tables](Note/Exhibits/Comparisons.csv)
+- [PubMed counts, tickers and queries](Note/Exhibits/PubMed_counts.csv) and [NIH grant mentions](Note/Exhibits/NIH_grant_mentions.csv)
+- [European national programs](Note/Exhibits/National_comparison.csv), [source map](Note/Exhibits/Slide_sources.csv) and [definitions](../../docs/SLIDES.md)
+- [Companion Word brief](Note/Academic_Government_Monitor_2026-11.docx) and [standalone HTML](Note/Academic_Government_Monitor_2026-11.html). Download HTML before opening it.
 
 ## Data and workflow
 
@@ -9,7 +16,7 @@ The Excel workbooks contain data only. The [PDF](Note/Academic_Government_Monito
 - [Workbook tables](Workbook_tables.csv) and [field types](Workbook_fields.csv) document the full export.
 - [R workflow ZIP](Monitor_R_Workflow.zip) includes the same frozen records as the [source project](../../README.md). See the [quick start](../../Quick_start.pdf) for setup.
 
-## Figures
+## Companion brief figures
 
 | No. | Figure | Images | Values |
 |---:|---|---|---|

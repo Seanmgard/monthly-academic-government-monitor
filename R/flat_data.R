@@ -56,7 +56,9 @@ nih_table <- function(z) {
     direct_usd=direct,indirect_usd=indirect,funding,technology,platform,replace_upgrade,
     project_start=data_date(project_start),project_end=data_date(project_end),
     budget_start=data_date(budget_start),budget_end=data_date(budget_end),
-    contact_pi_id,pi_ids,opportunity)
+    contact_pi_id,pi_ids,opportunity,
+    grant_mentions=grant_labels(mention_ids,z$nih_mention_rules),
+    platform_owners=grant_labels(mention_ids,z$nih_mention_rules,TRUE),abstract_available)
 }
 nsf_table <- function(z) {
   z$nsf_awards |>arrange(desc(award_date),id) |>

@@ -9,7 +9,7 @@ source_register<-function(s) {
               "Research.gov Award API v1","Search API v2"),
     time_field=c("record_date","award_notice_date","EDAT / PubStatus=pubmed","date","Action Date"),
     measure=c("NIH current_month_net_outly_amt in USD. One record per calendar month.",
-      "Positive parent grant dollars and application IDs. New RP awards are Type 1. Split on multiyear_award_flag. S10 is a subset.",
+      "Positive parent grant dollars and application IDs. New RP awards are Type 1. Split on multiyear_award_flag. S10 is a subset. Search project titles and abstracts using nih_mention_rules.",
       "Distinct screened article PMIDs by month of entry. Total PubMed records provide the comparison. Reviews stay in the main series.",
       "Count distinct NSF IDs across all fields. Flag Major Research Instrumentation with title and program keywords.",
       "Sum signed transaction obligations for HHS and VA prime contracts, including negative modifications. Match six fixed recipient groups."),
@@ -100,6 +100,9 @@ validation_table<-function(s,d,ctx) {
     count("Treasury cash reconciliation",sum(d$nih$outlays),sum(s$mts$outlays),"USD",.01),
     count("Distinct NIH application IDs",n_distinct(s$nih$appl_id),nrow(s$nih)),
     count("Eligible grant notices",sum(d$nih$notices),nrow(x)),
+    count("Grant text screened once per eligible notice",sum(!is.na(x$mention_ids)&!is.na(x$abstract_available)),nrow(x)),
+    check("Grant text rulebook matches the snapshot",identical(s$mention_rules,grant_dictionary())),
+    check("At least 95 percent abstract coverage by FY",all(grant_text_coverage(s$nih)$coverage>=.95)),
     count("NIH multiyear split reconciles",sum(d$nih$myf_usd+d$nih$non_myf),sum(x$amount),"USD",.01),
     count("Legitimate multiyear flags",sum(x$myf%in%c("Y","N")),nrow(x)),
     count("S10 applications",n_distinct(d$instruments$appl_id),sum(x$activity=="S10")),
@@ -144,7 +147,8 @@ source_tables<-function(s,d,ctx,prior=NULL) {
            first_affiliation,doi,older_deposit,types)
   metrics<-map_dfr(seq_along(ctx$tables),function(i)ctx$tables[[i]] |>mutate(figure=i,.before=1))
   vintage<-if(!is.null(s$provenance))s$provenance else tibble(month=monthly$month,route="API or response cache",source_snapshot="",article_flags_reused=0L)
-  c(list(sources=source_register(s),validation=validation_table(s,d,ctx),monthly=monthly,history_source=vintage,
+  c(list(nih_mention_rules=s$mention_rules,nih_matches=grant_matches(s$nih,s$mention_rules),
+       nih_text_coverage=grant_text_coverage(s$nih),sources=source_register(s),validation=validation_table(s,d,ctx),monthly=monthly,history_source=vintage,
        revisions=bind_rows(history_revisions(monthly,s,prior),history_revisions(d$europe$monthly,s,prior,TRUE),annual_revisions(s$europe$annual,prior),health_revisions(s$health,d$health,prior),state_revisions(d,prior)),
        eurostat_herd=s$europe$annual,europe_monthly=d$europe$monthly,europe_countries=d$europe$countries,eu_country_months=d$europe$geo_month,
        uk_grant_summary=d$europe$british,europe_releases=s$europe$releases,cordis_archive=s$europe$cordis,

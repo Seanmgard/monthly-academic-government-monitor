@@ -9,9 +9,9 @@ write_quick_guide <- function(tables,path="Quick_start.pdf") {
     grid.newpage();surface(612,792)
     box_at(side,28,4,11,red)
     tx(50,34,"MONTHLY ACADEMIC & GOVERNMENT MONITOR",9.15,dark,TRUE)
-    tx(end,34,"QUICK START     /     R + EXCEL",8.6,ash,TRUE,"right")
-    tx(side,68,"Refresh the full workbook",27.25,ink,TRUE)
-    tx(side,94,"One Excel file with seven source tables. The note and the EU workbook stay separate.",11.6,ash,fit=cw)
+    tx(end,34,"QUICK START     /     RSTUDIO",8.6,ash,TRUE,"right")
+    tx(side,68,"Refresh the monthly monitor",27.25,ink,TRUE)
+    tx(side,94,"One run creates the main PDF, editable PowerPoint and seven-tab Excel data file.",11.6,ash,fit=cw)
     box_at(side,113,cw,34,dark)
     tx(50,130,"MONTHLY FILE",8.65,"#CBE5F2",TRUE)
     tx(156,130,"output/Current/Monitor_Data.xlsx",12.35,white,TRUE)
@@ -45,8 +45,8 @@ write_quick_guide <- function(tables,path="Quick_start.pdf") {
     }
     para(38,542,"European grants run two months behind the US data. In EU funding, filter national_headline to TRUE for each country’s main series. Compare like periods, currencies and funding measures.",cw,9.7,lead=12.8,n=2,color=ash)
     box_at(side,578,cw,77,"#E9F3F1")
-    tx(50,595,"Keep your own analysis in a separate workbook",12.1,forest,TRUE)
-    para(50,614,"In Excel, select Data → Get Data → From File → From Excel Workbook. Choose the monthly file above and load the named tables you need. After each run, use Refresh All in your analysis workbook to update your pivots and charts.",512,10.15,13.3,n=3,color=ink)
+    tx(50,595,"Edit the PDF and PowerPoint together",12.1,forest,TRUE)
+    para(50,614,"In output/Current/Note, edit heading and text in Slide_text.csv. The first five entries control the opening slide. Source finish_note.R for a preview. Once checked, set Status = Reviewed in Front_page.md and source finish_note.R again. Keep your own Excel analysis in a separate workbook.",512,10.15,13.3,n=3,color=ink)
     tx(side,678,"Optional settings in refresh_month.R",11.6,dark,TRUE)
     tx(side,698,"data_only <- TRUE",10.05,dark,TRUE)
     tx(167,698,"Build the data workbook and skip the publication files.",10.05,ink)
@@ -56,7 +56,7 @@ write_quick_guide <- function(tables,path="Quick_start.pdf") {
     tx(side,756,"To try the saved example offline, source run_monitor.R. It writes to example/Current/.",9.45,ash,fit=cw)
     popViewport()
   },finally=grDevices::dev.off())
-  pdf_links(path,list(),"Monthly Academic and Government Monitor - Quick start","Refresh the full workbook")
+  pdf_links(path,list(),"Monthly Academic and Government Monitor - Quick start","Refresh the monthly monitor")
   invisible(path)
 }
 

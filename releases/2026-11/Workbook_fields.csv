@@ -62,6 +62,9 @@ NIH,tblNIH,30,budget_end,date,date
 NIH,tblNIH,31,contact_pi_id,character,text
 NIH,tblNIH,32,pi_ids,character,text
 NIH,tblNIH,33,opportunity,character,text
+NIH,tblNIH,34,grant_mentions,character,text
+NIH,tblNIH,35,platform_owners,character,text
+NIH,tblNIH,36,abstract_available,logical,flag
 NSF,tblNSF,1,month,date,month
 NSF,tblNSF,2,award_id,character,id
 NSF,tblNSF,3,org,character,text

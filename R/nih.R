@@ -2,7 +2,7 @@ nih_url <- "https://api.reporter.nih.gov/v2/projects/search"
 mts_url <- "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_5"
 nih_fields <- c("ApplId","SubprojectId","FiscalYear","ProjectNum","Organization","AwardType",
  "ActivityCode","AwardAmount","PrincipalInvestigators","AgencyIcAdmin","OrganizationType",
- "AwardNoticeDate","MechanismCodeDc","CoreProjectNum","ProjectTitle","AgencyCode",
+ "AwardNoticeDate","MechanismCodeDc","CoreProjectNum","ProjectTitle","AbstractText","AgencyCode",
  "FundingMechanism","DirectCostAmt","IndirectCostAmt","MultiyearAwardFlag","BudgetStart",
  "BudgetEnd","ProjectEndDate","ProjectStartDate","OpportunityNumber","CovidResponse")
 nih_part <- function(start,end,rev,offset=0L) {
@@ -10,7 +10,7 @@ nih_part <- function(start,end,rev,offset=0L) {
              agencies=list("NIH"),exclude_subprojects=TRUE)
   body<-list(criteria=crit,limit=500L,offset=offset,include_fields=nih_fields,
              sort_field="appl_id",sort_order="asc")
-  bytes<-fetch(paste("nih",rev,start,end,offset,sep="/"),nih_url,post=body,spacing=1.13)
+  bytes<-fetch(paste("nihWithAbstract",rev,start,end,offset,sep="/"),nih_url,post=body,spacing=1.13)
   j<-decode(bytes)
   stopif(is.null(j$meta$total)||j$meta$offset!=offset,"Missing NIH response metadata")
   if(j$meta$total==0)return(list(total=0L,rows=NULL))
@@ -34,6 +34,8 @@ nih_part <- function(start,end,rev,offset=0L) {
     budget_start=substr(col("budget_start"),1,10),budget_end=substr(col("budget_end"),1,10),
     project_start=substr(col("project_start_date"),1,10),project_end=substr(col("project_end_date"),1,10),
     opportunity=col("opportunity_number"),covid=as.character(col("covid_response")))
+  require_cols(x,"abstract_text","RePORTER grant text")
+  out<-bind_cols(out,grant_screen(out$title,x$abstract_text))
   stopif(anyNA(out$notice)||any(out$notice<as.character(start)|out$notice>as.character(end)),"NIH ignored date filter")
   list(total=j$meta$total,rows=out,limit=j$meta$limit)
 }
@@ -62,7 +64,7 @@ nih_window <- function(a,b,rev) {
 pull_nih <- function(months,asof,freeze_before) {
   x<-map(rev(months),function(m){
     r<-revkey(m,asof,freeze_before)
-    data<-cache_eval(paste("projects",r,m,sep="/"),function() nih_window(first_day(m),last_day(m),r))
+    data<-cache_eval(paste(paste0("projects-",substr(digest::digest(grant_dictionary()),1,10)),r,m,sep="/"),function() nih_window(first_day(m),last_day(m),r))
     message("NIH ",m,"    ",nrow(data)," award notices")
     data
   }) |> bind_rows()

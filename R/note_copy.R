@@ -9,7 +9,8 @@ write_note_inputs <- function(ctx,folder) {
   s<-copy_spec()
   lines<-c(paste("#",publication_title,"|",mlab(ctx$end,TRUE)),"",
       paste("Status =",if(ctx$reviewed)"Reviewed" else "Draft"),"",
-      "Edit the paragraphs below. Keep the headings and the issue key.",
+      "For the PDF and PowerPoint, edit Slide_text.csv. These paragraphs control the companion Word and web brief.",
+      "Keep the headings and the issue key. The status above applies to all formats.",
       "To produce an unstamped local copy, set Status = Reviewed above and source finish_note.R.",
       "Table_labels.csv is optional. The note uses the saved numbers and paper links.","")
   for(i in seq_len(nrow(s))) {
@@ -24,6 +25,7 @@ write_note_inputs <- function(ctx,folder) {
   lines<-c(lines,"## Paper references","",refs,"",paste("Issue key =",ctx$key))
   writeLines(enc2utf8(lines),file.path(dir,"Front_page.md"),useBytes=TRUE)
   readr::write_excel_csv(label_rows(ctx),file.path(dir,"Table_labels.csv"))
+  if(!is.null(ctx$slides))readr::write_excel_csv(deck_rows(ctx$slides,ctx),file.path(dir,"Slide_text.csv"))
 }
 read_note_inputs <- function(ctx,folder) {
   file<-file.path(folder,"Front_page.md")
@@ -58,6 +60,7 @@ read_note_inputs <- function(ctx,folder) {
          "Use 1 to 22 characters per label in Table_labels.csv.")
     for(i in seq_along(ctx$labels))ctx$labels[[i]]<-v$label[v$figure==i]
   }
+  if(!is.null(ctx$slides))ctx$slides<-deck_apply(ctx$slide_auto,ctx,file.path(folder,"Slide_text.csv"),required=TRUE)
   check_copy(ctx)
   ctx
 }

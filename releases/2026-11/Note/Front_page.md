@@ -2,7 +2,8 @@
 
 Status = Reviewed
 
-Edit the paragraphs below. Keep the headings and the issue key.
+For the PDF and PowerPoint, edit Slide_text.csv. These paragraphs control the companion Word and web brief.
+Keep the headings and the issue key. The status above applies to all formats.
 To produce an unstamped local copy, set Status = Reviewed above and source finish_note.R.
 Table_labels.csv is optional. The note uses the saved numbers and paper links.
 

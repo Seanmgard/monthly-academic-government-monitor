@@ -4,11 +4,15 @@ Data filenames refer to `output/Current/Support/data/` or the offline example in
 
 The monitor has 45 source groups. The refresh checks 44 and uses one frozen French research-unit roster. Seven of the groups are separate Eurostat datasets. The [EU27 methods](EU27_METHODS.md) list the national screens, fixed examples and reporting rules. Each source is counted once even when it needs multiple files or API calls. The input workbook sets the searches and the fixed US cohort sets the breadth comparison. The downloadable [source register](sources.csv) contains endpoint addresses, date fields, filters, row counts and chart references.
 
+## How to read the outputs
+
+[The main slide guide](SLIDES.md) maps the 12 PDF and PowerPoint pages to their data sources. Figure numbers in this document and in the source register refer to the companion Word and web brief. In addition to the original grant fields, RePORTER now supplies grant abstracts for the keyword and platform comparison. The snapshot stores application-level flags and discards the abstract text.
+
 ## Observation policy
 
 - Run once the Monthly Treasury Statement is available for the last completed calendar month. The target month is explicit. Requesting an unavailable month stops the build.
 - Pull 38 months through the issue month for US government and PubMed measures. Pull 48 months through the separate European grant cutoff. This supports 36 complete rolling three-month observations. Use calendar months for the grant and article series. Retain each annual budget’s source year and reporting status.
-- The front page normally compares the last three months with the same three months a year earlier. “12 months” covers the year ending in the issue month for US instruments and two calendar months earlier for European grants. “Cal. YTD” runs from January of each comparison year through its corresponding month. The two windows always have the same length.
+- The main slide compares matching trailing years. The companion brief normally compares the last three months with the same three months a year earlier. “12 months” covers the year ending in the issue month for US instruments and two calendar months earlier for European grants. “Cal. YTD” runs from January of each comparison year through its corresponding month. The two windows always have the same length.
 - Monthly values count the dated event. Sum monthly flows over three or twelve months before computing growth. Y/Y equals the current value divided by the prior value minus one. Share changes use percentage points. A missing or nonpositive base displays as “n.m.” or a blank. Compute changes before rounding. US amounts are nominal dollars. Horizon and Eurostat figures are in nominal euros. National programmes use their reported currencies. The UK sample uses pounds. B, M and K denote billions, millions and thousands.
 - An award notice, a cash payment, an obligation and a publication describe different events. Their amounts or counts cannot be added to estimate demand. No outside sales series enters the note.
 

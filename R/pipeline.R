@@ -82,7 +82,7 @@ collect<-function(end,inputs="inputs",asof=as.character(Sys.Date()),reuse=TRUE,s
   health<-health_pull(end,asof,inputs)
   states$agencies<-agency_pull(end,asof)
   seed<-if(reuse&&!is.null(seed_file))load_snapshot(seed_file) else NULL
-  if(!is.null(seed)&&(!same_definitions(seed$cfg,cfg)||seed$end>end||seed$asof>asof)) {
+  if(!is.null(seed)&&(!same_definitions(seed$cfg,cfg)||!identical(seed$mention_rules,grant_dictionary())||seed$end>end||seed$asof>asof)) {
     message("No matching source definitions for the selected snapshot. Rebuilding under this workbook.")
     seed<-NULL
   }
@@ -128,7 +128,7 @@ collect<-function(end,inputs="inputs",asof=as.character(Sys.Date()),reuse=TRUE,s
   provenance<-tibble(month=base,route=if_else(base%in%hist,"Saved history","API or response cache"),
       source_snapshot=if_else(base%in%hist,if(is.null(seed))"" else basename(seed_file),""),
       article_flags_reused=as.integer(table(factor(art$month[art$pmid%in%keep],levels=base))))
-  list(end=end,asof=asof,core_asof=asof,cfg=cfg,europe=europe,health=health,states=states,nih=a,mts=mt,nsf=ns$data,nsf_status=ns$audit,fed=fed,
+  list(mention_rules=grant_dictionary(),end=end,asof=asof,core_asof=asof,cfg=cfg,europe=europe,health=health,states=states,nih=a,mts=mt,nsf=ns$data,nsf_status=ns$audit,fed=fed,
        background=background,papers=art,grants=g,hits=h,search=s$audit,books=pm$books,
        excluded_hits=anti_join(s$hits,h,by=c("ID","pmid")),control=controls,provenance=provenance)
 }

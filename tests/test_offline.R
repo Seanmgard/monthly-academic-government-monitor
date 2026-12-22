@@ -10,7 +10,7 @@ stopifnot(identical(months_to("2024-02",3),c("2023-12","2024-01","2024-02")),
 stopifnot(all(normalize_core(c("R01 GM130709","5R01GM130709-02"))=="R01GM130709"))
 d<-analyse(s);b<-figure_set(s,d);ctx<-editorial(b,"issues/2026-11.csv")
 qc<-validation_table(s,d,ctx)
-stopifnot(nrow(qc)==182,all(qc$result=="PASS"),ctx$reviewed,
+stopifnot(nrow(qc)==185,all(qc$result=="PASS"),ctx$reviewed,
   identical(ctx$feature$pmid,c("43014086","43046934","43040434")),
   identical(rounded(ctx$summary$current,3),c(11.514,5.223,5192,2077,168,236,199.328,1293,93,3.724)),
   identical(ctx$meta$headline,c("+0.1%","+3.4%","+39.7%","+67.6%","+31.3%","-53.7%","+34.4%","+86.8%","+93.8%","-1.2%")),
@@ -161,7 +161,7 @@ if(!is.null(p)){
   f<-file.path(p,book_name());copy<-read_note_inputs(x,note)
   stopifnot(identical(x$key,copy$key),nrow(copy$meta)==10,
             identical(readxl::excel_sheets(f),names(a)))
-  stopifnot(pdftools::pdf_info(list.files(note,"[.]pdf$",full.names=TRUE)[1])$pages==4)
+  stopifnot(pdftools::pdf_info(list.files(note,"[.]pdf$",full.names=TRUE)[1])$pages==12)
   stopifnot(length(list.files(file.path(note,"charts/png"),"[.]png$"))==10,
             length(list.files(file.path(note,"charts/svg"),"[.]svg$"))==10)
   stopifnot(pdftools::pdf_info(list.files(eu,"European_Academic_Funding.*[.]pdf$",full.names=TRUE)[1])$pages==1)
