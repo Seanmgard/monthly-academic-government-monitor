@@ -3,7 +3,8 @@
 
 report_month <- "2026-11"   # YYYY-MM or "latest" for the last closed month
 months_to_export <- NULL    # NULL keeps all history. Use 12, 24, etc. to shorten it.
-refresh <- FALSE            # New months pull automatically. TRUE pulls all history again.
+refresh <- FALSE            # TRUE refreshes the regular data and its history.
+run_forward_budgets <- FALSE # TRUE checks annual budgets. FALSE reuses saved figures.
 
 # Setup --------------------------------------------------------------------
 if (getRversion() < "4.3.0") {
@@ -22,8 +23,12 @@ monitor <- local({
 
   end <- resolve_month(report_month)
   check_excel_months(months_to_export)
+  stopif(
+    !isTRUE(run_forward_budgets) && !isFALSE(run_forward_budgets),
+    "Set run_forward_budgets to TRUE or FALSE."
+  )
   records <- get_records(end, refresh)
-  records$forward <- forward_budgets(end, refresh)
+  records$forward <- forward_budgets(end, run_forward_budgets)
   tables <- build_tables(records)
   tables <- excel_window(tables, end, records$europe$cut, months_to_export)
   save_excel(tables, "output/Current/Monitor_Data.xlsx")

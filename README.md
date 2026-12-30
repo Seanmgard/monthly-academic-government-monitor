@@ -14,7 +14,8 @@
 |---|---|---|
 | `report_month` | `"2026-11"` | Uses a saved month when available. New months trigger a live pull. Wait for Treasury to publish that month's statement. |
 | `months_to_export` | `NULL` | Keeps 38 US months and 48 European grant months. Set to 12 or 24 for a shorter workbook. The full EU funding history stays available. |
-| `refresh` | `FALSE` | Set to `TRUE` for a fresh pull of the entire history, including revisions. Change back to `FALSE` for routine updates. |
+| `refresh` | `FALSE` | Set to `TRUE` to repull the regular data and its history. It leaves the annual budget switch unchanged. |
+| `run_forward_budgets` | `FALSE` | Monthly runs keep saved forward figures in **EU funding** and skip annual downloads. Set to `TRUE` once during budget season, run the script, then switch back to `FALSE`. |
 
 For repeat use, keep your charts in a separate Excel file. Choose **Data → Get Data → From File → From Excel Workbook**, select the generated file and import the tables you need. Click **Refresh All** after each R run. The script replaces the generated workbook, including any manual edits inside it.
 
@@ -66,9 +67,11 @@ These sources can overlap. Keep appropriations, signed grants and expenditure se
 
 Open **Forward Budgets** in [Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 22 controls cover 15 countries with verifiable line items and prior-year comparisons. Wider EU27 monitoring continues through the existing Eurostat, national and Horizon sources. The other 12 countries have no verified forward series in this release.
 
-1. Leave **Enabled** and **Auto** at **Yes** for annual discovery on new monthly runs. Switch **Enabled** to **No** to omit a feed. Use **Auto = No** to pin an edition. Change **FY**, **Source URL** and, where used, **Second URL** together. Keep **Feed** and **Country** stable. Each reader checks specific document headings or account codes. Adding a new source requires a corresponding reader in [R/europe.R](R/europe.R).
-2. Run **run_monitor.R** as usual. Budget edits reuse the saved US and grant data. A new issue checks official release pages and reuses downloaded annual files. The first live run can take several minutes, especially for the German bill (about 276 MB). A full `refresh` downloads fresh copies. France follows the existing PLF catalogue. Its switch only controls which rows appear in the forward view.
+1. **Monthly runs** use `run_forward_budgets <- FALSE`. The script reads the last successful figures for each enabled source through the selected report month. It starts with the November 2026 example and keeps subsequent checks in `cache/budgets/`. Keep this folder between runs. A new or changed source without a matching saved edition is skipped with a console message.
+2. **Annual update** — set `run_forward_budgets <- TRUE` in [run_monitor.R](run_monitor.R), leave `refresh <- FALSE` and click **Source**. This works even for a saved month. After the run, set the budget switch back to `FALSE`. The first check can take several minutes, especially for the German bill (about 276 MB). The script checks official release pages and reuses annual documents at unchanged URLs.
 3. In **EU funding**, filter **forward_budget = TRUE** to include French proposals under their existing category. Check **flag** before filtering **eligible = TRUE**. If a new release cannot be verified, the reader can retain a validated edition under its actual fiscal year with a warning. An unreadable pair has blank values. Stale editions are ineligible. **budget_checked** records the extraction date. Saved issues can include documents available after month-end.
+
+**Feed controls.** In the inputs workbook, **Enabled = No** removes a feed from the forward view. **Auto = Yes** searches for a newer edition during the annual run. To pin an edition, use **Auto = No** and update **FY**, **Source URL** and any **Second URL** together. Keep **Feed** and **Country** stable. France uses the PLF catalogue and retains its existing institute rows when disabled. Adding another source requires a reader in [R/europe.R](R/europe.R).
 
 **Reading the change.** `period` is the fiscal year of `amount`. The previous year's `prior_amount` uses the benchmark in `prior_basis`. The two URL columns link to the underlying documents. Growth is blank for a zero base. Values use whole EUR, DKK, PLN or SEK. Compare like stages and scopes. Keep a ministry total separate from its research chapter, a capital line separate from its parent and a draft separate from its revision. Capital includes assets beyond lab equipment.
 

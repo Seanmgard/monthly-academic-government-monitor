@@ -599,10 +599,11 @@ eu_funding_table <- function(records, grants, cohort) {
       updated
     )
   # Reuse the operator subsidy rows. France publishes both years in one table.
+  plf <- records$forward$plf
   report_year <- as.integer(substr(records$end, 1, 4))
   fr <- map_dfr(c("lfi", "plf"), function(k) {
     proposed <- k == "plf" && isTRUE(records$forward$fr)
-    records$health$fr_subsidies |>
+    plf$lines |>
       transmute(
         country = "FR",
         period = as.character(.data[[paste0(k, "_year")]]),
@@ -618,9 +619,9 @@ eu_funding_table <- function(records, grants, cohort) {
         budget_feed = if (proposed) "FR" else NA_character_,
         prior_basis = if (proposed) "Initial law" else NA_character_,
         prior_amount = if (proposed) lfi_eur else NA_real_,
-        source_url = if (proposed) records$health$fr_budget_site else NA_character_,
+        source_url = if (proposed) plf$site else NA_character_,
         prior_url = source_url,
-        budget_checked = if (proposed) as.character(records$asof) else NA_character_,
+        budget_checked = if (proposed) plf$checked else NA_character_,
         flag = case_when(
           proposed & plf_year < report_year ~ "Stale French proposal.",
           proposed & plf_year > report_year + 1L ~ "Outside report horizon.",
@@ -632,7 +633,7 @@ eu_funding_table <- function(records, grants, cohort) {
       )
   })
   # These budget schedules are different views. Exclude the payment subtotal.
-  assets <- records$health$fr_initial |>
+  assets <- plf$initial |>
     transmute(
       country = "FR",
       period = as.character(year),
@@ -646,7 +647,7 @@ eu_funding_table <- function(records, grants, cohort) {
       detail = "Planned investment",
       eligible = is.finite(amount)
     )
-  pay <- records$health$fr_payment |>
+  pay <- plf$payment |>
     filter(category != "Total planned payment credits") |>
     transmute(
       country = "FR",

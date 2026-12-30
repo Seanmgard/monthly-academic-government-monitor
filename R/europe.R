@@ -1601,7 +1601,6 @@ health_pull <- function(report, asof, inputs = "inputs") {
   lookup <- fr_cohort(inputs)
   de <- de_budget(asof)
   grants <- foe_pull(asof, months)
-  plf <- plf_pull(asof)
   anr <- anr_pull(asof, months, lookup)
   gb <- gb_pull(asof)
   sources <- bind_rows(
@@ -1619,7 +1618,6 @@ health_pull <- function(report, asof, inputs = "inputs") {
       count = grants$total,
       sha256 = grants$sha
     ),
-    plf$files |> select(-year),
     anr$files |>
       transmute(
         dataset = paste("ANR", member),
@@ -1662,10 +1660,6 @@ health_pull <- function(report, asof, inputs = "inputs") {
     checked = asof,
     de_budget = de$table,
     de_grants = grants$table,
-    fr_subsidies = plf$lines,
-    fr_initial = plf$initial,
-    fr_payment = plf$payment,
-    fr_budget_site = plf$site,
     fr_registry = lookup,
     fr_grants = anr$data,
     fr_projects = anr$projects,
@@ -4870,6 +4864,7 @@ fb_discover <- function(feed, y, download) {
 
 # Only public publisher domains used by the supported readers may be fetched.
 fb_downloader <- function(end) {
+  indexes <- tempfile(paste0("budget-index-", end, "-"))
   hosts <- c(
     "www.bundestag.de",
     "dserver.bundestag.de",
@@ -4898,9 +4893,9 @@ fb_downloader <- function(end) {
         !is.null(parts$port),
       "Use an official HTTPS budget URL."
     )
-    # Annual documents are immutable by URL. Recheck indexes on each monthly pull.
+    # Reuse published documents by URL. Recheck indexes on each annual run.
     fixed_url <- str_detect(url, "[.](pdf|csv)$|/attachment/|/health/[0-9]+/$")
-    dir <- mkdir(file.path(cache_home, "budgets", if (fixed_url) "editions" else end))
+    dir <- mkdir(if (fixed_url) file.path(cache_home, "budgets", "editions") else indexes)
     path <- file.path(dir, paste0(digest::digest(url, algo = "sha256", serialize = FALSE), ".bin"))
     if (!file.exists(path)) {
       pause_host(parts$hostname, .4)
@@ -5042,34 +5037,78 @@ fb_collect <- function(settings, end, download = fb_downloader(end), discover = 
   map_dfr(seq_len(nrow(settings)), function(i) collect(settings[i, ]))
 }
 
-forward_budgets <- function(end, refresh = FALSE) {
+# Start with the shipped comparisons, then apply successful updates in report
+# order. Never import a later report's edition into a backdated workbook.
+fb_saved <- function(end) {
+  example <- "snapshot/2026-11/forward.rds"
+  stopif(
+    !identical(sha(example), readLines("snapshot/2026-11/forward.sha256", n = 1L)),
+    "Incomplete budget snapshot. Download the full project."
+  )
+  saved <- readRDS(example)
+  if (end < "2026-11") {
+    saved$data <- saved$data[0, ]
+    for (name in c("lines", "initial", "payment", "files")) {
+      saved$plf[[name]] <- saved$plf[[name]][0, ]
+    }
+  }
+  files <- list.files("cache/budgets", pattern = "^[0-9]{4}-[0-9]{2}[.]rds$")
+  for (file in sort(files[substr(files, 1, 7) <= end])) {
+    batch <- readRDS(file.path("cache", "budgets", file))
+    # Earlier versions stored the non-French rows as a single data frame.
+    if (is.data.frame(batch)) {
+      batch <- list(data = batch)
+    }
+    saved$data <- bind_rows(batch$data, anti_join(saved$data, batch$data, by = "key"))
+    if (!is.null(batch$plf)) saved$plf <- batch$plf
+  }
+  saved
+}
+
+forward_budgets <- function(end, run = FALSE) {
   config <- forward_inputs()
   sources <- config |> filter(feed != "FR")
   sources$key <- fb_key(sources)
-  cache <- file.path("cache", "budgets", paste0(end, ".rds"))
-  example <- "snapshot/2026-11/forward.rds"
-  saved <- tibble(key = character())
-  if (!refresh && end == "2026-11") {
-    stopif(
-      !identical(sha(example), readLines("snapshot/2026-11/forward.sha256", n = 1L)),
-      "Incomplete budget snapshot. Download the full project."
-    )
-    saved <- readRDS(example)
+  france <- "FR" %in% config$feed
+  saved <- fb_saved(end)
+  data <- saved$data
+  if (run && nrow(config)) {
+    message("Checking ", nrow(config), " annual budget sources")
+    if (nrow(sources)) {
+      prepare_country_reader()
+      data <- fb_collect(sources, end)
+      # Show failures in this run. Keep each last successful pair for later use.
+      good <- filter(data, is.finite(amount))
+      saved$data <- bind_rows(good, anti_join(saved$data, good, by = "key"))
+    }
+    if (france) {
+      checked <- as.character(Sys.Date())
+      updated <- tryCatch(plf_pull(checked), error = function(e) {
+        warning("French budget check failed. Keeping saved edition. ", conditionMessage(e))
+        NULL
+      })
+      if (!is.null(updated)) {
+        saved$plf <- updated
+        saved$plf$checked <- checked
+      }
+    }
+    cache <- file.path("cache", "budgets", paste0(end, ".rds"))
+    replace_file(cache, function(path) saveRDS(saved, path))
+  } else {
+    message("Skipping annual budget downloads. Using saved comparisons.")
+    missing <- anti_join(sources, data, by = "key")$feed
+    if (france && !nrow(saved$plf$lines)) {
+      missing <- c(missing, "FR")
+    }
+    if (length(missing)) {
+      message(
+        "No saved match for ",
+        paste(missing, collapse = ", "),
+        ". Set run_forward_budgets to TRUE to fetch these sources."
+      )
+    }
   }
-  if (!refresh && file.exists(cache)) {
-    local <- readRDS(cache)
-    saved <- bind_rows(local, anti_join(saved, local, by = "key"))
-  }
-  missing <- anti_join(sources, saved, by = "key")
-  if (nrow(missing)) {
-    message("Checking ", nrow(missing), " national budget sources")
-    prepare_country_reader()
-    fresh <- fb_collect(missing, end)
-    saved <- bind_rows(saved, fresh)
-    # Leave failed downloads out of the parsed cache so a rerun can retry.
-    keep <- saved |> filter(is.finite(amount))
-    replace_file(cache, function(path) saveRDS(keep, path))
-  }
+  yr <- as.integer(substr(end, 1, 4))
   publishers <- c(
     AT = "BMF",
     DE = "Bundestag",
@@ -5088,7 +5127,7 @@ forward_budgets <- function(end, refresh = FALSE) {
   )
   rows <- tibble()
   if (nrow(sources)) {
-    rows <- saved |>
+    rows <- data |>
       inner_join(
         select(sources, key, country, basis, prior_basis),
         by = "key",
@@ -5101,6 +5140,14 @@ forward_budgets <- function(end, refresh = FALSE) {
         currency = recode(country, DK = "DKK", PL = "PLN", SE = "SEK", .default = "EUR"),
         detail = code,
         forward_budget = TRUE,
+        eligible = eligible & as.integer(period) >= yr,
+        flag = case_when(
+          as.integer(period) < yr &
+            is.finite(amount) ~ "Stale edition. Review FY and source links.",
+          as.integer(period) == yr &
+            flag == "" ~ "Next fiscal year unverified. Showing current year.",
+          TRUE ~ flag
+        ),
         basis = if_else(code == "15_REV", "Committee revision", basis)
       ) |>
       # The second Austrian budget year may also become the main edition.
@@ -5108,5 +5155,5 @@ forward_budgets <- function(end, refresh = FALSE) {
       distinct(series, period, .keep_all = TRUE) |>
       select(-key, -code)
   }
-  list(rows = rows, fr = "FR" %in% config$feed)
+  list(rows = rows, fr = france, plf = saved$plf)
 }
