@@ -2,7 +2,7 @@
 
 **One RStudio run produces one Excel workbook with seven filterable tables.** The November 2026 example has 347,255 rows, including 69 forward budget comparisons across 15 EU countries.
 
-[Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
+[Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the inputs workbook](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/inputs/Monitor_inputs.xlsx) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
 
 ## Run it
 
@@ -18,6 +18,21 @@
 | `run_forward_budgets` | `FALSE` | Monthly runs keep saved forward figures in **EU funding** and skip annual downloads. Set to `TRUE` once during budget season, run the script, then switch back to `FALSE`. |
 
 For repeat use, keep your charts in a separate Excel file. Choose **Data → Get Data → From File → From Excel Workbook**, select the generated file and import the tables you need. Click **Refresh All** after each R run. The script replaces the generated workbook, including any manual edits inside it.
+
+## One inputs workbook
+
+[Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) is the only file required in `inputs/`. Use the **Guide** tab to navigate. Keep the tab names and row 4 headers intact. Save your changes before sourcing `run_monitor.R`.
+
+The four former CSV tables now live alongside **Searches**, **NIH grant mentions**, **Forward Budgets**, **Suppliers**, **Technology** and **Platforms**. The script ignores any older CSV copies. **Coverage** and **Reserve** remain reference tabs.
+
+| Tab | Rows | Use |
+|---|---:|---|
+| Academic cohort | 50 | Matches NIH awards to institutions by organisation ID. `base_usd` records the FY2024 funding used to select the cohort. |
+| EU27 institutions | 347 | Identifies recurring Horizon Health recipients by participant ID. You can edit display names while retaining the fixed membership. |
+| National programmes | 38 | Maps domestic data series to their source, label, frequency and scope. Keep one primary series per country. New data feeds require matching R readers. |
+| FR registry | 4,760 | Classifies French research units for ANR grants. The 16 December 2026 roster is fixed. Sorting preserves the check on the underlying data. |
+
+The [source register](docs/sources.csv) is documentation. The workflow reads the workbook and uses the saved data in `snapshot/` or `cache/` when available.
 
 ## Build the charts
 
@@ -53,13 +68,13 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 
 **EU grants.** The EU27 total includes every qualifying higher education or research organization. CORDIS records positive net allocations to each participant on the EC signature date. Health uses legal basis `HORIZON.2.1` and its subcodes. A commitment can support several years of research. Its signature date does not tell us when a lab will buy equipment.
 
-**Institutional coverage.** [EU27_institutions.csv](inputs/EU27_institutions.csv) fixes membership by CORDIS participant ID. Each recipient had positive Health commitments in both October 2022–September 2023 and October 2023–September 2024. The two EUR fields show its qualifying amounts. The 347 recipients span 25 countries. Bulgaria and Malta remain in the EU27 totals. Monthly runs read this file even when using cached grant data. To reproduce it, run `derive_eu_cohort(readRDS("snapshot/2026-11/source_tables.rds")$europe$eu)` after sourcing `R/sources.R` and `R/europe.R`. Avoid using the selection years to assess subsequent growth.
+**Institutional coverage.** The [EU27 institutions tab](inputs/Monitor_inputs.xlsx) fixes membership by CORDIS participant ID. Each recipient had positive Health commitments in both October 2022–September 2023 and October 2023–September 2024. The two EUR fields show its qualifying amounts. The 347 recipients span 25 countries. Bulgaria and Malta remain in the EU27 totals. Monthly runs read this tab even when using cached grant data. To reproduce it, run `derive_eu_cohort(readRDS("snapshot/2026-11/source_tables.rds")$europe$eu)` after sourcing `R/sources.R` and `R/europe.R`. Avoid using the selection years to assess subsequent growth.
 
 - In **European grants**, add `eu_cohort = TRUE` to the two Horizon Health filters for individual awards. The flag identifies membership across CORDIS programmes. Leave it unfiltered for EU27 totals.
 - In **EU funding**, `EU_HEALTH_347` has one row per member, including those receiving zero in both years. `measure` gives the name and `detail` gives the participant ID. The two 12-month windows end one year apart. `period` shows the latest end month, two months behind the report. A shorter Excel export preserves the full comparison.
 - Both the cohort and the annual NABS07 series have `prior_amount`, `amount_yoy` and `increased`. A move from zero to positive counts as an increase. Growth rates are blank for zero or missing bases. Missing prior years stay blank. Calculate aggregate growth as the ratio of the two sums less one. Filter to one series and period first.
 
-**Domestic coverage.** [Eurostat health R&D budgets](https://ec.europa.eu/eurostat/databrowser/view/gba_nabsfin07/default/table?lang=en) cover government allocations across recipients in each country. General university funding and other medical research can sit in separate objectives (`NABS123`, `NABS133`) with fewer reporting countries. For recorded government health R&D expenditure use `gov_10a_exp` and `detail = TE`. Its capital component is `P51G`. For more recent decisions, filter `category` to `National series` or `Institute budget` and check the [programme definitions](inputs/national_dictionary.csv), currency and budget stage. A proposal can change before enactment.
+**Domestic coverage.** [Eurostat health R&D budgets](https://ec.europa.eu/eurostat/databrowser/view/gba_nabsfin07/default/table?lang=en) cover government allocations across recipients in each country. General university funding and other medical research can sit in separate objectives (`NABS123`, `NABS133`) with fewer reporting countries. For recorded government health R&D expenditure use `gov_10a_exp` and `detail = TE`. Its capital component is `P51G`. For more recent decisions, filter `category` to `National series` or `Institute budget` and check the [National programmes tab](inputs/Monitor_inputs.xlsx), currency and budget stage. A proposal can change before enactment.
 
 These sources can overlap. Keep appropriations, signed grants and expenditure separate. Annual releases can lag national headlines. The workbook does not track every ministry proposal or the entire healthcare budget, which also funds care delivery, staff and reimbursement.
 
@@ -112,4 +127,4 @@ Save the inputs, close the generated workbook and source **run_monitor.R** with 
 - [R/europe.R](R/europe.R) refreshes EU and UK grants through two months before the report month. National releases follow their own calendars. For regular Swedish API use, set `SWECRIS_TOKEN`. PDF sources including most national budgets use the CRAN package `pdftools`. R tries to install the binary automatically on Windows and macOS. If needed, run `install.packages("pdftools")` in RStudio. Unavailable national feeds have blank values and a reason in `flag`. Core feed failures leave the last workbook in place.
 - [R/excel.R](R/excel.R) assembles the tables, checks keys and totals, then writes Excel. The script keeps award commitments, cash outlays, budgets and spending distinct. Separate currencies and funding sources before aggregating.
 
-[Source register](docs/sources.csv) · [Domestic programme definitions](inputs/national_dictionary.csv) · [Source credits](docs/DATA_CREDITS.md)
+[Source register](docs/sources.csv) · [Monitor inputs](inputs/Monitor_inputs.xlsx) · [Source credits](docs/DATA_CREDITS.md)

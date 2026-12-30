@@ -11,9 +11,10 @@ collect_europe <- function(end, asof) {
 }
 
 # The fixed programme definitions also serve as the source guide.
-programme_dictionary <- function() {
-  definitions <- txt_csv("inputs/national_dictionary.csv") |>
+programme_dictionary <- function(inputs = "inputs") {
+  definitions <- input_sheet("National programmes", inputs) |>
     mutate(primary = as.logical(primary))
+  stopif(anyNA(definitions$primary), "Use TRUE or FALSE for primary in National programmes.")
   check_unique(definitions, "series")
   check_unique(filter(definitions, primary), "country")
   stopif(
@@ -794,7 +795,7 @@ derive_eu_cohort <- function(eu) {
 }
 
 eu_cohort <- function(inputs = "inputs") {
-  z <- txt_csv(file.path(inputs, "EU27_institutions.csv")) |>
+  z <- input_sheet("EU27 institutions", inputs) |>
     mutate(across(c(eur_to_sep_2023, eur_to_sep_2024), as.numeric))
   require_cols(z, c("country", "organisationID", "institution", "activityType"))
   check_unique(z, "organisationID")
@@ -811,7 +812,7 @@ eu_cohort <- function(inputs = "inputs") {
       any(!nzchar(z$institution)) ||
       any(!is.finite(z$eur_to_sep_2023) | z$eur_to_sep_2023 <= 0) ||
       any(!is.finite(z$eur_to_sep_2024) | z$eur_to_sep_2024 <= 0),
-    "Review inputs/EU27_institutions.csv. Expected 347 recurring Horizon Health recipients."
+    "Review the EU27 institutions tab. Expected 347 recurring Horizon Health recipients."
   )
   z
 }
@@ -1297,16 +1298,24 @@ plf_pull <- function(asof) {
   )
 }
 
-# The frozen RNSR roster uses only public institutional attributes. No investigator fields.
-# There is no mutable name-based override. A rebase would require a new historical series.
+# Hash the registry values in ID order so sorting the tab or editing another
+# sheet leaves the fixed 16 December 2026 reference population unchanged.
+fr_registry_sha <- "2e12cf07d25e8744821906cfb2989731f140321055fc16eed6cdd8a8f507fa3b"
 fr_cohort <- function(inputs = "inputs") {
-  f <- file.path(inputs, "FR_registry_2026-12-16.csv")
-  stopif(
-    !file.exists(f) ||
-      !identical(sha(f), "b27f427e367094614562819475fe48716c3ed07930b98a464a0401a716079f06"),
-    "Use the supplied 16 Dec 2026 RNSR roster. A new cohort needs an explicit version change."
+  registry <- input_sheet("FR registry", inputs)
+  check_unique(registry, "numero_national_de_structure")
+  registry <- registry[order(registry$numero_national_de_structure, method = "radix"), ]
+  rows <- do.call(paste, c(as.list(registry), sep = "\t"))
+  fingerprint <- digest::digest(
+    enc2utf8(paste(rows, collapse = "\n")),
+    algo = "sha256",
+    serialize = FALSE
   )
-  r <- strict_csv(f) |>
+  stopif(
+    !identical(fingerprint, fr_registry_sha),
+    "Restore the original FR registry tab for the fixed 16 December 2026 RNSR roster."
+  )
+  r <- registry |>
     transmute(
       rnsr = numero_national_de_structure,
       unit = libelle,
@@ -1631,7 +1640,7 @@ health_pull <- function(report, asof, inputs = "inputs") {
       updated = "2026-12-16",
       url = fr_registry_url,
       count = nrow(lookup),
-      sha256 = sha(file.path(inputs, "FR_registry_2026-12-16.csv"))
+      sha256 = fr_registry_sha
     ),
     tibble(
       dataset = "EU health budgets",
@@ -1686,7 +1695,7 @@ prepare_country_reader <- function() {
 }
 
 agency_codes <- setdiff(names(eu27), c("FR", "DE"))
-agency_read <- function(code, end, day) {
+agency_read <- function(code, end, day, dictionary = programme_dictionary()) {
   if (code %in% c("BG", "IT", "LT") && !requireNamespace("pdftools", quietly = TRUE)) {
     stop("PDF source unavailable. The optional CRAN package pdftools is missing.")
   }
@@ -1719,7 +1728,7 @@ agency_read <- function(code, end, day) {
     SE = sw_parse
   )
   x <- parsers[[code]](b, end, day)
-  m <- filter(programme_dictionary(), country == code)
+  m <- filter(dictionary, country == code)
   stopif(
     !nrow(x$data) ||
       any(x$data$country != code) ||
@@ -1780,10 +1789,11 @@ agency_bind <- function(l, day, failures = character()) {
 
 agency_pull <- function(end, day) {
   prepare_country_reader()
+  dictionary <- programme_dictionary()
   pulls <- set_names(agency_codes) |>
     map(function(code) {
       message("Domestic release ", code)
-      safely(agency_read, quiet = TRUE)(code, end, day)
+      safely(agency_read, quiet = TRUE)(code, end, day, dictionary)
     })
   failed <- keep(pulls, ~ !is.null(.x$error))
   errors <- map_chr(failed, function(result) {
@@ -4190,12 +4200,7 @@ sw_parse <- function(b, end, day) {
 # Only compare the two columns named by the publisher. Missing lines never
 # turn into zero and parent totals must not be summed with their components.
 forward_inputs <- function(folder = "inputs") {
-  x <- readxl::read_excel(
-    file.path(folder, "Monitor_inputs.xlsx"),
-    sheet = "Forward Budgets",
-    skip = 3,
-    col_types = "text"
-  ) |>
+  x <- input_sheet("Forward Budgets", folder) |>
     mutate(across(everything(), clean)) |>
     filter(Enabled != "" | Feed != "") |>
     rename(

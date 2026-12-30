@@ -270,21 +270,41 @@ validate_records <- function(s) {
 
 # Editable search and classification inputs --------------------------------
 
+# All input tables have headers on row 4. Read IDs as text even when they
+# contain only digits. Preserve spaces in the frozen French registry.
+input_sheet <- function(sheet, folder = "inputs") {
+  readxl::read_xlsx(
+    file.path(folder, "Monitor_inputs.xlsx"),
+    sheet = sheet,
+    skip = 3,
+    col_types = "text",
+    trim_ws = TRUE,
+    .name_repair = "check_unique"
+  )
+}
+
 get_inputs <- function(folder = "inputs") {
   f <- file.path(folder, "Monitor_inputs.xlsx")
   read_sheet <- function(n) {
-    suppressMessages(readxl::read_excel(
-      f,
-      sheet = n,
-      skip = 3,
-      col_types = "text",
-      trim_ws = TRUE
-    )) |>
-      mutate(across(everything(), clean))
+    input_sheet(n, folder) |> mutate(across(everything(), clean))
   }
+  expected <- c(
+    "Searches",
+    "NIH grant mentions",
+    "Forward Budgets",
+    "Suppliers",
+    "Technology",
+    "Platforms",
+    "Academic cohort",
+    "EU27 institutions",
+    "National programmes",
+    "FR registry"
+  )
+  missing <- setdiff(expected, readxl::excel_sheets(f))
   stopif(
-    !"NIH grant mentions" %in% readxl::excel_sheets(f),
-    "This version needs the NIH grant mentions tab. Use the updated Monitor_inputs.xlsx."
+    length(missing) > 0,
+    "Use the updated Monitor_inputs.xlsx. Missing tabs: ",
+    paste(missing, collapse = ", ")
   )
   mentions <- prepare_mentions(read_sheet("NIH grant mentions"))
   p <- prepare_panel(read_sheet("Searches"))
@@ -292,14 +312,20 @@ get_inputs <- function(folder = "inputs") {
     any(str_detect(p$Tickers[p$Scope == "Named"], " ")),
     "Use a single owner tag on each Named search"
   )
-  leaders <- txt_csv(file.path(folder, "Academic_cohort.csv")) |>
-    mutate(rank = as.integer(rank), base_usd = as.numeric(base_usd), base_fy = as.integer(base_fy))
+  leaders <- input_sheet("Academic cohort", folder) |>
+    mutate(
+      rank = as.integer(rank),
+      base_usd = as.numeric(base_usd),
+      base_fy = as.integer(base_fy)
+    ) |>
+    arrange(rank)
   check_unique(leaders, "org_id")
   stopif(
     !setequal(leaders$rank, 1:50) ||
+      anyNA(leaders) ||
       !all(leaders$base_fy == 2024) ||
-      anyNA(leaders$base_usd) ||
-      any(!nzchar(leaders$org_id)) ||
+      any(!is.finite(leaders$base_usd) | leaders$base_usd <= 0) ||
+      any(!str_detect(leaders$org_id, "^[0-9]+$")) ||
       nrow(leaders) != 50L,
     "Review fixed FY2024 academic cohort"
   )
@@ -372,15 +398,6 @@ check_unique <- function(x, key) {
   )
 }
 
-txt_csv <- function(f) {
-  read_csv(
-    f,
-    col_types = cols(.default = "c"),
-    na = character(),
-    show_col_types = FALSE,
-    progress = FALSE
-  )
-}
 # Network calls have bounded retries, a per-host request interval and immutable cache keys.
 # API credentials are confined to the request body and never form part of audit records.
 clock_env <- new.env(parent = emptyenv())
