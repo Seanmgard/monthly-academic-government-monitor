@@ -1,4 +1,4 @@
-# Local credentials, overrides and RStudio state
+# RStudio and local credentials
 .Renviron*
 .Rprofile
 .Rhistory
@@ -24,7 +24,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# API responses can contain abstracts, headers and private configuration.
+# Local data, responses (including abstracts) and Excel output
 cache/
 .cache/
 output/
@@ -35,6 +35,5 @@ rebuild/
 *.log
 *.tmp
 *.bak
-# Track only the original offline reference by default.
 /snapshot/*
 !/snapshot/2026-11/

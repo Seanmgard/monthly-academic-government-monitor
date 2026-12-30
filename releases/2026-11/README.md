@@ -1,12 +1,14 @@
 # November 2026 issue
 
+This is the archived publishing workflow. For the current Excel-only project, see the [main README](../../README.md).
+
 [Open the main PDF](Note/Academic_Government_Monitor_2026-11.pdf) or [download the editable PowerPoint](Note/Academic_Government_Monitor_2026-11.pptx). The slide report opens with investment takeaways, then covers US cash and grant funding, procurement, publication trends and the EU. The final two exhibits compare EU27 Health allocations with national funding.
 
 ## Slide data
 
 - [Chart data](Note/Exhibits/Chart_series.csv) and [comparison tables](Note/Exhibits/Comparisons.csv)
 - [PubMed counts, tickers and queries](Note/Exhibits/PubMed_counts.csv) and [NIH grant mentions](Note/Exhibits/NIH_grant_mentions.csv)
-- [European national programs](Note/Exhibits/National_comparison.csv), [source map](Note/Exhibits/Slide_sources.csv) and [definitions](../../docs/SLIDES.md)
+- [European national programs](Note/Exhibits/National_comparison.csv), [source map](Note/Exhibits/Slide_sources.csv) and [definitions](https://github.com/Seanmgard/monthly-academic-government-monitor/blob/eb35dcefb915ad1c20f9c220c8542b9a5a2a289f/docs/SLIDES.md)
 - [Companion Word brief](Note/Academic_Government_Monitor_2026-11.docx) and [standalone HTML](Note/Academic_Government_Monitor_2026-11.html). Download HTML before opening it.
 
 ## Data and workflow
@@ -14,7 +16,7 @@
 - [Full workbook](Monitor_Data.xlsx) covers 38 US months and 48 European grant months.
 - [12-month workbook](Monitor_Data_12_months.xlsx) shortens the monthly sheets. Both copies retain the full EU funding history.
 - [Workbook tables](Workbook_tables.csv) and [field types](Workbook_fields.csv) document the full export.
-- [R workflow ZIP](Monitor_R_Workflow.zip) includes the same frozen records as the [source project](../../README.md). See the [quick start](../../Quick_start.pdf) for setup.
+- [R workflow ZIP](Monitor_R_Workflow.zip) includes the same frozen records as the [source project](https://github.com/Seanmgard/monthly-academic-government-monitor/blob/eb35dcefb915ad1c20f9c220c8542b9a5a2a289f/README.md). See the [quick start](Quick_start.pdf) for setup.
 
 ## Companion brief figures
 
@@ -39,4 +41,4 @@
 
 ## Checks
 
-The [source register](../../docs/sources.csv), [country definitions](../../docs/national_dictionary.csv) and [verification notes](../../docs/VERIFICATION.md) document the issue. To verify the files from this folder, run `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. The checksums cover the release files and the quick-start guide.
+The [source register](https://github.com/Seanmgard/monthly-academic-government-monitor/blob/eb35dcefb915ad1c20f9c220c8542b9a5a2a289f/docs/sources.csv), [country definitions](https://github.com/Seanmgard/monthly-academic-government-monitor/blob/eb35dcefb915ad1c20f9c220c8542b9a5a2a289f/docs/national_dictionary.csv) and [verification notes](https://github.com/Seanmgard/monthly-academic-government-monitor/blob/eb35dcefb915ad1c20f9c220c8542b9a5a2a289f/docs/VERIFICATION.md) document the issue. To verify the files from this folder, run `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. The checksums cover the release files and the quick-start guide.

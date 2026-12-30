@@ -11,3 +11,8 @@
 inputs/*.csv -text
 releases/** -text
 releases/**/README.md text eol=lf
+
+# Keep historical publications out of the RStudio project ZIP.
+releases export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
