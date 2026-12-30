@@ -7,8 +7,8 @@ refresh <- FALSE            # TRUE refreshes the regular data and its history.
 run_forward_budgets <- FALSE # TRUE checks annual budgets. FALSE reuses saved figures.
 
 # Setup --------------------------------------------------------------------
-if (getRversion() < "4.3.0") {
-  stop("Please use R 4.3 or newer.")
+if (getRversion() < "4.2.3") {
+  stop("Please use R 4.2.3 or newer.")
 }
 if (!file.exists("R/sources.R")) {
   stop("Open Monitor.Rproj before sourcing run_monitor.R.")

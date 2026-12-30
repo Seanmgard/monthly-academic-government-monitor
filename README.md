@@ -6,7 +6,7 @@
 
 ## Run it
 
-1. Extract the project and open **Monitor.Rproj** in RStudio with R 4.3 or newer.
+1. Extract the project and open **Monitor.Rproj** in RStudio with R 4.2.3 or newer. On Windows with R 4.2, the script requests precompiled CRAN packages.
 2. Open **[run_monitor.R](run_monitor.R)**. Set `report_month` to a completed month such as `"2026-11"`. Use `"latest"` to select the previous calendar month automatically.
 3. Close the generated workbook if it is open, then click **Source**. Missing packages install from CRAN. The file is **`output/Current/Monitor_Data.xlsx`**. The same seven tables are available as `monitor` in RStudio.
 
@@ -21,7 +21,7 @@ For repeat use, keep your charts in a separate Excel file. Choose **Data → Get
 
 ## One inputs workbook
 
-[Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) is the only file required in `inputs/`. Use the **Guide** tab to navigate. Keep the tab names and the headers in **row 1**. Data starts in row 2. Save your changes before sourcing `run_monitor.R`. When upgrading, use the new workbook and R scripts together.
+[Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) is the only file required in `inputs/`. The workflow reads the nine input tabs by name, in any order. Keep their names and the headers in **row 1**. Data starts in row 2. **Guide** and **Reserve** are optional. Extra tabs, including blank dividers such as **PRIMARY** and **SECONDARY**, are ignored. Save your changes before sourcing `run_monitor.R`.
 
 Edit publication topics and tickers in **Searches**. Commas separate alternatives within a field. If **Also include** is populated, the article must also match at least one of those terms. **Search in** sets the PubMed field. For A08, R screens out thrombectomy, stent retriever and stroke papers when the keyword list includes Aperio. This avoids confusion between Leica's imaging products and a stroke device.
 

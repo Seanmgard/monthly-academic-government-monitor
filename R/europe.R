@@ -4171,7 +4171,20 @@ fb_national <- function(feed, year, doc, other) {
       headers <- which(str_detect(s, paste("Mio. kr.", year - 3, year - 2, past, year, year + 1)))
       j <- min(headers[headers > i], Inf)
       stopif(j - i > 120 || !str_detect(s[j - 1], "R R B F BO1"), "Check Danish column order.")
-      values <- str_split_1(fb_row(s[j + 1:6], paste0("^", kind, " ")), " ")
+      # Some PDF readers put the account label on a line of its own.
+      lines <- s[j + 1:6]
+      k <- which(str_detect(lines, paste0("^", kind, "( |$)")))
+      stopif(length(k) != 1L, "Check Danish appropriation label ", kind)
+      line <- lines[k]
+      if (line == kind) {
+        continuation <- lines[k + 1L]
+        stopif(
+          is.na(continuation) || !str_detect(continuation, "^[.]{3,} [0-9]"),
+          "Check Danish appropriation continuation ", kind
+        )
+        line <- paste(kind, str_remove(continuation, "^[.]+ "))
+      }
+      values <- str_split_1(line, " ")
       stopif(length(values) != 8, "Check Danish units.")
       fb_line(str_remove_all(id, fixed(".")), title, scope, fb_num(values[c(5, 4)], ".", ","), 1e6)
     }
@@ -4332,7 +4345,9 @@ fb_discover <- function(feed, y, download) {
   country <- substr(feed, 1, 2)
   part <- substr(feed, 3, 4)
   links <- function(site, pattern, by_text = FALSE) {
-    nodes <- read_html(download(site)) |> xml_find_all("//a[@href]")
+    # Older libxml2 versions miss the UTF-8 declaration on gov.pl pages.
+    encoding <- if (country == "PL") "UTF-8" else ""
+    nodes <- read_html(download(site), encoding = encoding) |> xml_find_all("//a[@href]")
     urls <- url_absolute(xml_attr(nodes, "href"), site)
     z <- if (by_text) str_squish(xml_text(nodes)) else urls
     unique(urls[!is.na(urls) & !is.na(z) & str_detect(z, regex(pattern, ignore_case = TRUE))])

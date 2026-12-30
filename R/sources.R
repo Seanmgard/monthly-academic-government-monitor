@@ -33,7 +33,12 @@ missing_packages <- function() {
 }
 needed <- missing_packages()
 if (length(needed)) {
-  install.packages(needed, repos = "https://cloud.r-project.org")
+  # On Windows, use the matching CRAN binaries for the R 4.2 series.
+  if (.Platform$OS.type == "windows" && getRversion() < "4.3.0") {
+    install.packages(needed, repos = "https://cloud.r-project.org", type = "binary")
+  } else {
+    install.packages(needed, repos = "https://cloud.r-project.org")
+  }
   if (length(missing_packages())) {
     stop(
       "Install or update these CRAN packages and restart RStudio: ",
