@@ -992,7 +992,7 @@ foe_request <- function(from) {
       suche.ausdruckSuchParam = "0",
       submitAction = "Detailsuche starten"
     ) |>
-    req_perform()
+    monitor_perform()
   page <- iconv(rawToChar(resp_body_raw(a)), from = "ISO-8859-15", to = "UTF-8")
   n <- str_match(
     str_squish(xml_text(read_html(page, encoding = "UTF-8"))),
@@ -1004,7 +1004,7 @@ foe_request <- function(from) {
     "No usable Förderkatalog result or export."
   )
   pause_host("foerderportal.bund.de", .55)
-  b <- req |> req_url_query(actionMode = "print", presentationType = "csv") |> req_perform()
+  b <- req |> req_url_query(actionMode = "print", presentationType = "csv") |> monitor_perform()
   stopif(!grepl("csv", resp_content_type(b)), "Förderkatalog returned a page instead of a CSV.")
   list(total = n, bytes = resp_body_raw(b))
 }
@@ -1410,7 +1410,7 @@ api_open_read <- function(url, k, query = list()) {
     r <- do.call(req_url_query, c(list(r), query))
   }
   pause_host(sub("^https?://([^/]+).*", "\\1", url), 1)
-  req_auth_bearer_token(r, k) |> req_perform() |> resp_body_raw()
+  req_auth_bearer_token(r, k) |> monitor_perform() |> resp_body_raw()
 }
 
 agn_fetch <- function(asof, nm, url) {
@@ -4508,7 +4508,7 @@ fb_downloader <- function(end) {
           req_user_agent("AcademicGovernmentMonitor/6.0 (public budget data)") |>
           req_timeout(if (str_detect(url, "dserver")) 300 else 90) |>
           req_retry(max_tries = 2, max_seconds = 100) |>
-          req_perform(path = file)
+          monitor_perform(path = file)
         stopif(file.size(file) == 0, "Empty budget response.")
         if (fixed_url) {
           magic <- readBin(file, "raw", n = 5)

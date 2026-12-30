@@ -124,6 +124,12 @@ get_records <- function(end, refresh) {
     return(update_mentions(seed, rules))
   }
 
+  if (!refresh && !nrow(prior) && end == "2026-11") {
+    message(
+      "No saved November records found. For the offline example, place the full project's ",
+      "snapshot/ folder beside run_monitor.R. Continuing with a live download."
+    )
+  }
   stopif(last_day(end) >= Sys.Date(), "Select a completed month in YYYY-MM format.")
   message("Pulling records through ", end)
   # Force a new vintage even for a second pull on the same day.
@@ -432,7 +438,129 @@ pause_host <- function(host, seconds) {
   clock_env[[host]] <- as.numeric(Sys.time())
 }
 
-get_bytes <- function(url, query = list(), post = NULL, form = NULL, spacing = .3) {
+# Proxy settings stay in the launcher's local environment for one run. Never
+# attach them to the source data, request URLs, logs or cache keys.
+apply_monitor_proxy <- identity
+
+ask_work_proxy <- function() {
+  if (!requireNamespace("rstudioapi", quietly = TRUE) || !rstudioapi::isAvailable()) {
+    stop("Open the project in RStudio with the rstudioapi package installed to use the proxy.")
+  }
+  field <- function(name, prompt) {
+    value <- Sys.getenv(name)
+    if (!nzchar(value)) {
+      value <- rstudioapi::showPrompt("Work proxy", prompt, default = "")
+    }
+    stopif(!length(value) || is.na(value) || !nzchar(trimws(value)), "Proxy setup cancelled.")
+    trimws(value)
+  }
+  address <- field("MONITOR_PROXY_URL", "Proxy address including port, e.g. http://host:8080")
+  stopif(
+    !grepl("^https?://[[:alnum:].-]+:[0-9]{1,5}/?$", address) ||
+      !between(as.integer(httr2::url_parse(address)$port), 1L, 65535L),
+    "Enter only the proxy address and port, e.g. http://host:8080. Enter the username separately."
+  )
+  user <- field("MONITOR_PROXY_USER", "Proxy username")
+  password <- rstudioapi::askForPassword("Proxy password")
+  stopif(!length(password) || is.na(password) || !nzchar(password), "Proxy setup cancelled.")
+  list(address = address, user = user, password = password)
+}
+
+work_proxy <- function() {
+  login <- NULL
+  function(req) {
+    if (is.null(login)) {
+      login <<- ask_work_proxy()
+    }
+    httr2::req_proxy(
+      req,
+      url = login$address,
+      username = login$user,
+      password = login$password,
+      auth = "any"
+    )
+  }
+}
+
+# Keep the low-level cause without retaining httr2's request (it can contain
+# credentials). Only the short summary can become a source flag in Excel.
+curl_detail <- function(error, req) {
+  while (inherits(error$parent, "condition")) {
+    error <- error$parent
+  }
+  text <- conditionMessage(error)
+  opt <- req$options
+  pair <- opt$proxyuserpwd
+  private <- c(
+    pair,
+    sub(":.*$", "", pair),
+    sub("^[^:]*:", "", pair),
+    opt$proxyusername,
+    opt$proxypassword,
+    Sys.getenv(c("NCBI_API_KEY", "NCBI_EMAIL", "SWECRIS_TOKEN"))
+  )
+  if (!is.null(opt$proxy)) {
+    private <- c(private, httr2::url_parse(opt$proxy)$hostname)
+  }
+  for (value in unique(private[!is.na(private) & nzchar(private)])) {
+    text <- gsub(value, "[redacted]", text, fixed = TRUE)
+    text <- gsub(curl::curl_escape(value), "[redacted]", text, fixed = TRUE)
+  }
+  text <- gsub("(?i)(https?://)[^/[:space:]]+@", "\\1[redacted]@", text, perl = TRUE)
+  text <- gsub("\\?[^[:space:]]+", "?[redacted]", text)
+  gsub("(?i)((proxy-)?authorization:|cookie:|bearer )[^\r\n]+", "\\1 [redacted]", text, perl = TRUE)
+}
+
+monitor_perform <- function(req, path = NULL, retry = FALSE) {
+  req <- apply_monitor_proxy(req)
+  result <- tryCatch(
+    httr2::req_perform(req, path = path, verbosity = 0),
+    httr2_failure = identity,
+    httr2_http_407 = identity
+  )
+  failed <- inherits(result, "error")
+  if (!failed && resp_status(result) != 407L) {
+    return(result)
+  }
+  host <- httr2::url_parse(req$url)$hostname
+  cause <- if (inherits(result, "httr2_failure")) {
+    curl_detail(result, req)
+  } else {
+    "HTTP 407 Proxy Authentication Required"
+  }
+  message("[", host, "] ", if (inherits(result, "httr2_failure")) "curl — ", cause)
+  reason <- tolower(cause)
+  auth <- grepl("(response|http|code)[: ]+407\\b|proxy authentication", reason)
+  detail <- if (auth) {
+    "Proxy authentication required (407). Check the proxy login and access."
+  } else if (grepl("certificate|self.signed|issuer|cert_verify", reason)) {
+    "Certificate validation failed. Ask IT to check the trusted certificates used by R."
+  } else if (grepl("resolve proxy|proxy name", reason)) {
+    "Could not resolve the proxy host. Check the proxy address and work network."
+  } else if (grepl("resolve host|name resolution|name or service not known", reason)) {
+    "DNS could not resolve the source host. Check network and work proxy settings."
+  } else if (grepl("tunnel|connect aborted|proxy connect", reason)) {
+    "The proxy could not open the HTTPS connection. Check proxy access to this host on port 443."
+  } else if (grepl("timed out|timeout", reason)) {
+    "Connection timed out. Check network and proxy availability."
+  } else if (grepl("ssl|tls", reason)) {
+    "The TLS handshake failed. Ask IT to check the HTTPS connection."
+  } else if (grepl("proxy", reason) || !is.null(req$options$proxy)) {
+    "Connection via proxy failed. Check its address, port and permission to reach this host."
+  } else {
+    "Connection failed. Check the network and set use_work_proxy to TRUE if required."
+  }
+  if (retry && !auth && !grepl("certificate|tunnel|resolve proxy", reason)) {
+    return(NULL)
+  }
+  stop(errorCondition(
+    paste0(host, if (auth) " — " else " — no HTTP response. ", detail),
+    class = "monitor_connection_error",
+    network_detail = cause
+  ))
+}
+
+get_bytes <- function(url, query = list(), post = NULL, form = NULL, spacing = .3, attempts = 6L) {
   r <- request(url) |>
     req_user_agent("AcademicGovernmentMonitor/6.0 (public research reporting)") |>
     req_timeout(150) |>
@@ -446,23 +574,23 @@ get_bytes <- function(url, query = list(), post = NULL, form = NULL, spacing = .
   if (!is.null(form)) {
     r <- do.call(req_body_form, c(list(r), form))
   }
-  host <- sub("^https?://([^/]+).*", "\\1", url)
-  for (i in 1:6) {
+  host <- httr2::url_parse(url)$hostname
+  for (i in seq_len(attempts)) {
     pause_host(host, spacing)
-    resp <- tryCatch(req_perform(r), error = function(e) NULL)
-    code <- if (is.null(resp)) 0L else resp_status(resp)
+    resp <- monitor_perform(r, retry = i < attempts)
+    if (is.null(resp)) {
+      Sys.sleep(min(2^i, 55))
+      next
+    }
+    code <- resp_status(resp)
     if (code == 200L && length(resp_body_raw(resp)) > 0) {
       return(resp_body_raw(resp))
     }
-    if (!code %in% c(0, 200, 408, 425, 429, 500, 502, 503, 504, 520, 524) || i == 6) {
-      why <- if (!is.null(resp) && is.null(form)) {
-        substr(resp_body_string(resp), 1, 275)
-      } else {
-        "Check connection or request parameters"
-      }
-      stop(host, " HTTP ", code, ": ", why, call. = FALSE)
+    if (!code %in% c(200, 408, 425, 429, 500, 502, 503, 504, 520, 524) || i == attempts) {
+      why <- if (code == 200L) "Empty response." else httr2::resp_status_desc(resp)
+      stop(host, " HTTP ", code, " — ", why, call. = FALSE)
     }
-    delay <- if (code > 0) suppressWarnings(as.numeric(resp_header(resp, "retry-after"))) else NA
+    delay <- suppressWarnings(as.numeric(resp_header(resp, "retry-after")))
     Sys.sleep(if (length(delay) && is.finite(delay)) max(delay, 1) else min(2^i, 55))
   }
 }
@@ -927,7 +1055,7 @@ pull_nih <- function(months, asof, freeze_before, rules) {
   x |> arrange(notice, appl_id)
 }
 
-pull_mts <- function(months, asof) {
+pull_mts <- function(months, asof, check_only = FALSE) {
   q <- list(
     filter = paste0(
       "record_date:gte:",
@@ -938,7 +1066,16 @@ pull_mts <- function(months, asof) {
     ),
     'page[size]' = as.character(length(months) * 3)
   )
-  j <- decode(fetch(paste0("mts/", asof, "/", min(months), "_", max(months)), mts_url, query = q))
+  download <- function() {
+    bytes <- get_bytes(mts_url, query = q, attempts = if (check_only) 1L else 6L)
+    stopif(
+      !jsonlite::validate(rawToChar(bytes)),
+      "Expected Treasury JSON but received another format. Check for a proxy login or block page."
+    )
+    bytes
+  }
+  key <- paste0("mts/", asof, "/", min(months), "_", max(months))
+  j <- decode(if (check_only) download() else cache_eval(key, download))
   x <- j$data |>
     transmute(
       month = ym(record_date),

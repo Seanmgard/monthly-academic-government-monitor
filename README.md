@@ -16,8 +16,24 @@
 | `months_to_export` | `NULL` | Keeps 38 US months and 48 European grant months. Set to 12 or 24 for a shorter workbook. The full EU funding history stays available. |
 | `refresh` | `FALSE` | Set to `TRUE` to repull the regular data and its history. It leaves the annual budget switch unchanged. |
 | `run_forward_budgets` | `FALSE` | Monthly runs keep saved forward figures in **EU funding** and skip annual downloads. Set to `TRUE` once during budget season, run the script, then switch back to `FALSE`. |
+| `use_work_proxy` | `FALSE` | Set to `TRUE` for an authenticated work proxy. RStudio prompts on the first download of each run. |
+| `check_treasury_only` | `FALSE` | Set to `TRUE` to test the live Treasury query once. The check skips the cache, all other sources and the Excel export. |
 
 For repeat use, keep your charts in a separate Excel file. Choose **Data → Get Data → From File → From Excel Workbook**, select the generated file and import the tables you need. Click **Refresh All** after each R run. The script replaces the generated workbook, including any manual edits inside it.
+
+## Check a work connection
+
+[Download the Treasury connection test](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/treasury-check.zip) with both switches already enabled. Extract it to a separate folder, open **Monitor.Rproj** and source **run_monitor.R**. This check leaves your existing workbook untouched.
+
+1. Set `use_work_proxy <- TRUE` and `check_treasury_only <- TRUE` in **run_monitor.R**. Click **Source**. The monitor uses `httr2` for its downloads. Remove any separate `httr::set_config()` block.
+2. Enter your approved proxy address with its port (for example, `http://proxy.example.org:8080`), then your username and password when prompted. The prompts require RStudio and `rstudioapi`. Package installation still uses R's configured network access.
+3. A successful check returns 38 months of Treasury data. Set `check_treasury_only <- FALSE` and source again to build the workbook. Keep `use_work_proxy <- TRUE` at work. A saved run may finish without any network requests.
+
+The old `HTTP 0` message meant the script received no HTTP response. On connection failures, look for the **curl** line in the RStudio console. It shows the underlying error with credential redaction. Check for internal details before sharing it. A 407 indicates a proxy login issue. For certificate errors, ask IT to check R's trust settings for `api.fiscaldata.treasury.gov` on port 443. Keep certificate verification enabled.
+
+To skip the first two prompts, you can set `MONITOR_PROXY_URL` and `MONITOR_PROXY_USER` in your private user-level `.Renviron` and restart RStudio. Keep passwords out of files. The monitor asks for the password on each run that downloads data.
+
+For the offline November 2026 example, keep the full `snapshot/` folder beside `run_monitor.R`, use the matching search definitions and leave the refresh, annual and connection checks off. With no matching saved data, the monitor requests live records even when `refresh` is `FALSE`.
 
 ## One inputs workbook
 

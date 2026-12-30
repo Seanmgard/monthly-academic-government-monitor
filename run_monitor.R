@@ -5,6 +5,8 @@ report_month <- "2026-11"   # YYYY-MM or "latest" for the last closed month
 months_to_export <- NULL    # NULL keeps all history. Use 12, 24, etc. to shorten it.
 refresh <- FALSE            # TRUE refreshes the regular data and its history.
 run_forward_budgets <- FALSE # TRUE checks annual budgets. FALSE reuses saved figures.
+use_work_proxy <- FALSE     # TRUE prompts in RStudio on the first download.
+check_treasury_only <- FALSE # TRUE tests one live Treasury query without writing any files.
 
 # Setup --------------------------------------------------------------------
 if (getRversion() < "4.2.3") {
@@ -15,7 +17,7 @@ if (!file.exists("R/sources.R")) {
 }
 
 # Build the workbook -------------------------------------------------------
-# The seven data frames remain available as 'monitor' in the Environment pane.
+# The workbook run returns seven tables. A connection check returns only Treasury.
 monitor <- local({
   source("R/sources.R", local = TRUE, encoding = "UTF-8")
   source("R/europe.R", local = TRUE, encoding = "UTF-8")
@@ -27,10 +29,30 @@ monitor <- local({
     !isTRUE(run_forward_budgets) && !isFALSE(run_forward_budgets),
     "Set run_forward_budgets to TRUE or FALSE."
   )
-  records <- get_records(end, refresh)
-  records$forward <- forward_budgets(end, run_forward_budgets)
-  tables <- build_tables(records)
-  tables <- excel_window(tables, end, records$europe$cut, months_to_export)
-  save_excel(tables, "output/Current/Monitor_Data.xlsx")
-  tables
+  for (setting in list(use_work_proxy, check_treasury_only)) {
+    stopif(
+      !isTRUE(setting) && !isFALSE(setting),
+      "Set use_work_proxy and check_treasury_only to TRUE or FALSE."
+    )
+  }
+  if (use_work_proxy) {
+    apply_monitor_proxy <- work_proxy()
+  }
+  if (check_treasury_only) {
+    months <- months_to(end, 38L)
+    message("Testing the live Treasury API. Work proxy enabled = ", use_work_proxy)
+    outlays <- pull_mts(months, as.character(Sys.Date()), check_only = TRUE)
+    message(
+      "Treasury check passed. Received ", nrow(outlays), " months from ", min(months),
+      " through ", end, ". Set check_treasury_only to FALSE for the workbook."
+    )
+    list(Treasury = outlays)
+  } else {
+    records <- get_records(end, refresh)
+    records$forward <- forward_budgets(end, run_forward_budgets)
+    tables <- build_tables(records)
+    tables <- excel_window(tables, end, records$europe$cut, months_to_export)
+    save_excel(tables, "output/Current/Monitor_Data.xlsx")
+    tables
+  }
 })
