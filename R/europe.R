@@ -1677,7 +1677,7 @@ health_pull <- function(report, asof, inputs = "inputs") {
 
 # Other domestic programmes ------------------------------------------------
 
-# Three agencies only publish the relevant tables as PDF. On Windows and
+# Some agencies and budget offices only publish PDF tables. On Windows and
 # macOS use CRAN binaries. Missing optional readers never block the workbook.
 prepare_country_reader <- function() {
   if (
@@ -4188,4 +4188,925 @@ sw_parse <- function(b, end, day) {
       mutate(event = total$first, status = "Scheduled funding", programme = k, subset = own)
   })
   list(data = d, files = bind_rows(files, map_dfr(src, "file")), audit = map_dfr(src, "audit"))
+}
+
+# Forward budgets | annual editions, kept outside the rolling grants panel ----
+
+# Each reader returns current and prior amounts in whole local currency.
+# Only compare the two columns named by the publisher. Missing lines never
+# turn into zero and parent totals must not be summed with their components.
+forward_inputs <- function(folder = "inputs") {
+  x <- readxl::read_excel(
+    file.path(folder, "Monitor_inputs.xlsx"),
+    sheet = "Forward Budgets",
+    skip = 3,
+    col_types = "text"
+  ) |>
+    mutate(across(everything(), clean)) |>
+    filter(Enabled != "" | Feed != "") |>
+    rename(
+      feed = Feed,
+      country = Country,
+      url = `Source URL`,
+      second = `Second URL`,
+      basis = Stage,
+      prior_basis = `Prior basis`
+    ) |>
+    mutate(year = as.integer(FY))
+  check_unique(x, "feed")
+  supported <- c(
+    "AT24",
+    "AT31",
+    "AT24B",
+    "AT31B",
+    "DE15",
+    "DE30",
+    "DK16",
+    "DK19",
+    "EE",
+    "FI29",
+    "FI33",
+    "FR",
+    "IE",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "PT",
+    "SE09",
+    "SE16",
+    "SI"
+  )
+  stopif(any(!x$feed %in% supported), "Use the existing reader IDs in Forward Budgets.")
+  stopif(
+    any(!x$Enabled %in% c("Yes", "No")) ||
+      any(!x$Auto %in% c("Yes", "No")) ||
+      anyNA(x$year) ||
+      any(x$year < 2025 | x$year > 2100) ||
+      any(x$country != substr(x$feed, 1, 2) | !x$country %in% names(eu27)) ||
+      any(!nzchar(x$basis) | !nzchar(x$prior_basis)),
+    "Review Forward Budgets. Check identifiers, switches and fiscal years."
+  )
+  filter(x, Enabled == "Yes")
+}
+
+# Reject changed labels or ambiguous totals instead of guessing the right row.
+fb_one <- function(x, label) {
+  stopif(length(x) != 1L || is.na(x) || !nzchar(x), "Expected one match for ", label)
+  x
+}
+fb_check <- function(x, pattern) {
+  stopif(!any(str_detect(x, pattern)), "Missing budget heading ", pattern)
+}
+fb_num <- function(x, group = " ", decimal = ".") {
+  v <- x |> str_remove_all(fixed(group)) |> str_replace(fixed(decimal), ".")
+  stopif(anyNA(v) || any(!str_detect(v, "^-?[0-9]+([.][0-9]+)?$")), "Review numeric columns.")
+  as.numeric(v)
+}
+fb_line <- function(code, name, scope, pair, scale = 1) {
+  stopif(length(pair) != 2 || any(!is.finite(pair)) || any(pair < 0), "Check values for ", code)
+  tibble(
+    code,
+    measure = name,
+    sector = scope,
+    amount = round(pair[1] * scale, 2),
+    prior_amount = round(pair[2] * scale, 2)
+  )
+}
+fb_pdf <- function(file) {
+  stopif(
+    !requireNamespace("pdftools", quietly = TRUE),
+    "Install the optional CRAN package pdftools."
+  )
+  p <- suppressMessages(pdftools::pdf_text(file))
+  stopif(!length(p) || !any(nzchar(p)), "No readable PDF tables.")
+  p
+}
+fb_lines <- function(pages) {
+  unlist(strsplit(pages, "\n", fixed = TRUE), use.names = FALSE) |>
+    str_remove_all("[\u00ad\u200b]") |>
+    str_trim()
+}
+fb_row <- function(x, pattern) fb_one(grep(pattern, x, value = TRUE), pattern)
+fb_fields <- function(x) str_split_1(str_trim(x), "\\s{2,}")
+fb_amounts <- function(row, ix) fb_num(fb_fields(str_remove(row, "^.*[.]{3,}"))[ix])
+
+# German federal draft. Economic plans span multiple institutions per page.
+fb_germany <- function(feed, year, doc, report) {
+  heading <- paste(year, year - 1L, year - 2L)
+  if (feed == "DE15") {
+    x <- fb_lines(doc[str_detect(doc, "B[.] Ausgaben") & str_detect(doc, "Summe Ausgaben")])
+    fb_check(str_squish(x), paste(year, year - 1L))
+    ministry <- function(id) fb_amounts(fb_row(x, paste0("^", id, " +Bundesministerium")), 1:2)
+    fb_check(x, "^30 +Bundesministerium für Forschung")
+    m <- ministry(15)
+    h <- fb_lines(doc[str_detect(doc, "Überblick zum Kapitel 1504")])
+    fb_check(h, "Forschungsvorhaben und -einrichtungen")
+    budget <- bind_rows(
+      fb_line("15", "Federal Ministry of Health", "Health ministry", m, 1e3),
+      fb_line(
+        "30",
+        "Federal Ministry of Research, Technology and Space",
+        "Research ministry",
+        fb_amounts(fb_row(x, "^Raumfahrt[.]"), 1:2),
+        1e3
+      ),
+      fb_line(
+        "1504",
+        "Health ministry research projects and institutes",
+        "Health research",
+        fb_amounts(fb_row(h, "^Gesamtausgaben[.]"), 1:2),
+        1e3
+      )
+    )
+    if (!is.null(report)) {
+      t <- fb_lines(report)
+      fb_check(t, paste("Haushaltsjahr", year))
+      v <- str_squish(t) |> str_subset("^15 Bundesministerium für Gesundheit [0-9]")
+      v <- str_remove(v, "^15 Bundesministerium für Gesundheit ")
+      v <- v[str_starts(
+        v,
+        fixed(format(m[1], big.mark = ".", decimal.mark = ",", scientific = FALSE))
+      )]
+      z <- fb_num(
+        str_split_1(str_remove_all(fb_one(v, "ministry draft reconciliation"), "[+]"), " "),
+        "."
+      )
+      stopif(length(z) != 5 || z[1] + z[4] != z[5], "Check parliamentary amendment.")
+      budget <- bind_rows(
+        budget,
+        fb_line("15_REV", "Federal Ministry of Health", "Health ministry", c(z[5], m[2]), 1e3)
+      )
+    }
+    return(budget)
+  }
+  pages <- doc[str_detect(doc, "Wirtschaftsplan") & str_detect(doc, "Ausgaben für Investitionen")]
+  institutes <- map_dfr(c("DKFZ", "HMGU", "HZI", "MDC", "DZNE", "BIH"), function(id) {
+    k <- fixed(paste0("(", id, ")"))
+    matches <- str_split_i(pages[str_detect(pages, k)], k, 2)
+    plan <- fb_one(str_subset(matches, "^[^\n]*\n[^\n]*Soll[^\n]*Soll[^\n]*Ist"), id)
+    block <- fb_lines(str_split_i(plan, fixed("Zu Tgr."), 1))
+    fb_check(str_squish(block), paste("Wirtschaftsplan", heading))
+    fb_check(block, "1 000 €")
+    bind_rows(
+      fb_line(
+        paste0(id, "_TOTAL"),
+        paste(id, "total expenditure"),
+        "Institute total",
+        fb_amounts(fb_row(block, "^1[.] +Ausgaben[.]"), 1:2),
+        1e3
+      ),
+      fb_line(
+        paste0(id, "_CAP"),
+        paste(id, "capital expenditure"),
+        "Institute capital",
+        fb_amounts(fb_row(block, "^1[.][0-9] +Ausgaben für Investitionen"), 1:2),
+        1e3
+      )
+    )
+  })
+  stopif(
+    any(institutes$amount[c(FALSE, TRUE)] > institutes$amount[c(TRUE, FALSE)]),
+    "Capital exceeds total plan."
+  )
+  life <- fb_lines(doc[str_detect(doc, "Titelgruppe 30") & str_detect(doc, "3004")])
+  line <- function(code, pattern, label) {
+    v <- fb_row(life, paste0("^", code, " +", pattern))
+    fb_line(
+      str_replace(code, " ", "_"),
+      label,
+      "Life sciences",
+      fb_num(tail(fb_fields(v), 3)[1:2]),
+      1e3
+    )
+  }
+  bind_rows(
+    institutes,
+    line("683 31", "Medizintechnik", "Medical and health technologies"),
+    line("685 30", "Gesundheitsforschung", "Health research and global health"),
+    line("685 31", "eHealth", "Digital health, data science and bioethics"),
+    line("685 32", "Neue Methoden", "Biotechnology and drug discovery")
+  )
+}
+
+# Non-PDF sources. Finland separates supplementary budgets. The Netherlands
+# reports the original proposal (StandOWB) for each year in thousands of euros.
+fb_structured <- function(feed, year, path) {
+  if (feed == "IE") {
+    html <- read_file(path)
+    vector <- function(key) {
+      entry <- fb_one(str_match(html, key)[, 2], key)
+      fb_num(str_split_1(str_remove(str_trim(entry), ",$"), ","))
+    }
+    years <- vector("categories:\\s*\\[([0-9, ]+)\\]")
+    series <- function(name) {
+      v <- vector(paste0("name:\\s*'", name, "',\\s*data:\\s*\\[([0-9., ]+)\\]"))
+      stopif(
+        length(v) != length(years) || !identical(as.numeric(tail(years, 2)), c(year - 1, year)),
+        "Ireland year labels changed."
+      )
+      rev(tail(v, 2))
+    }
+    fb_check(html, paste(year, "Health Expenditure"))
+    total <- series("Total")
+    cap <- series("Capital")
+    stopif(any(abs(cap + series("Current") - total) > 1), "Irish health totals disagree.")
+    return(bind_rows(
+      fb_line("HEALTH", "Health expenditure", "Health system", total),
+      fb_line("CAP", "Health capital expenditure", "Health capital", cap)
+    ))
+  }
+  df <- suppressMessages(read_delim(
+    path,
+    num_threads = 1,
+    delim = ";",
+    col_types = cols(.default = "c"),
+    locale = locale(encoding = "ISO-8859-1"),
+    show_col_types = FALSE,
+    progress = FALSE
+  ))
+  stopif(nrow(problems(df)) > 0, "Review budget CSV fields.")
+  if (feed == "NL") {
+    item <- function(chapter, id, pattern, measure, scope) {
+      z <- df |>
+        filter(
+          VUO == "U",
+          HoofdstukRomeins == chapter,
+          Artikelnummer == id,
+          str_detect(Artikelnaam, pattern),
+          Begrotingsjaar %in% c(year, year - 1L)
+        ) |>
+        arrange(desc(Begrotingsjaar))
+      stopif(
+        !identical(as.integer(z$Begrotingsjaar), c(year, year - 1L)),
+        "Check Dutch budget years."
+      )
+      fb_line(paste0(chapter, id), measure, scope, fb_num(z$StandOWB), 1e3)
+    }
+    return(bind_rows(
+      item(
+        "VIII",
+        "16",
+        "Onderzoek en wetenschapsbeleid",
+        "Research and science policy",
+        "Research"
+      ),
+      item("VIII", "7", "Wetenschappelijk onderwijs", "University education", "Universities"),
+      item("XVI", "1", "Volksgezondheid", "Public health", "Health system")
+    ))
+  }
+  prior <- paste("Aiemmin budjetoitu", year - 1L)
+  require_cols(df, c("Määräraha", prior))
+  item <- function(chapter, id, pattern, measure, scope) {
+    z <- df |>
+      filter(
+        .data[[names(df)[1]]] == substr(feed, 3, 4),
+        Menoluvun_numero == chapter,
+        Menomomentin_numero == id,
+        str_detect(Menomomentin_nimi, pattern)
+      )
+    fb_line(paste0(chapter, id), measure, scope, fb_num(c(z$Määräraha, z[[prior]])))
+  }
+  names(df)[1:6] <- str_replace_all(names(df)[1:6], " ", "_")
+  if (feed == "FI29") {
+    bind_rows(
+      item("40", "50", "yliopistojen", "University operating funding", "Universities"),
+      item("40", "51", "Akatemian tutkimus", "Research Council research appropriations", "Research")
+    )
+  } else {
+    bind_rows(
+      item(
+        "03",
+        "04",
+        "hyvinvoinnin laitoksen",
+        "THL operating expenses",
+        "Public health institute"
+      ),
+      item(
+        "03",
+        "50",
+        "Työterveyslaitoksen",
+        "Occupational Health Institute subsidy",
+        "Public health institute"
+      )
+    )
+  }
+}
+
+# Polish annex 2 is published inside a ZIP. Read only the expenditure
+# summary from each proposal, never the breakdown by administrator.
+fb_poland <- function(path, year) {
+  files <- unzip(path, list = TRUE)$Name
+  entry <- fb_one(
+    str_subset(files, regex("(^|/)zal 2/zal_2 (1[.] |str_1[.])[^/]*pdf$", ignore_case = TRUE)),
+    "Polish expenditure annex"
+  )
+  stopif(str_detect(entry, "[.][.]|^/|:|\\\\"), "Invalid ZIP member.")
+  tmp <- mkdir(tempfile())
+  on.exit(unlink(tmp, recursive = TRUE))
+  x <- fb_lines(fb_pdf(unzip(path, files = entry, exdir = tmp, junkpaths = TRUE)))
+  fb_check(str_squish(x), paste("WYDATKI BUDŻETU PAŃSTWA NA ROK", year))
+  fb_check(x, "tysiącach złotych")
+  map_dbl(c("^730 +Szkolnictwo wyższe i nauka", "^851 +Ochrona zdrowia"), function(pat) {
+    v <- str_trim(str_remove(fb_row(x, pat), pat))
+    fb_num(fb_fields(v)[1])
+  })
+}
+
+# Each edition must identify its own fiscal years and units. Match headings
+# and budget codes, never printed page numbers or absolute spreadsheet rows.
+fb_national <- function(feed, year, doc, other) {
+  x <- fb_lines(doc)
+  s <- str_squish(x)
+  past <- year - 1L
+  loc <- function(pattern, lines = 0L) {
+    i <- grep(pattern, x)
+    stopif(length(i) != 1L, "Ambiguous section ", pattern)
+    s[i + 0:lines]
+  }
+  if (startsWith(feed, "AT")) {
+    fb_check(s, paste("Bundesvoranschlag", year))
+    fb_check(s, paste(year, past, year - 2, year, past, year - 2))
+    fb_check(s, "Millionen Euro")
+    revenues <- grep("^Einzahlungen/Erträge je GB ", s)
+    stopif(length(revenues) != 1L, "Check Austrian cash budget headings.")
+    expenses <- head(s, revenues - 1L)
+    cash <- function(pattern) {
+      r <- fb_one(
+        str_subset(
+          expenses,
+          paste0(pattern, " [0-9.,]+ [0-9.,]+ [0-9.,]+ [0-9.,]+ [0-9.,]+ [0-9.,]+$")
+        ),
+        pattern
+      )
+      fb_num(tail(str_split_1(r, " "), 6)[1:2], ".", ",")
+    }
+    if (startsWith(feed, "AT24")) {
+      return(fb_line(
+        "UG24",
+        "Federal health division",
+        "Health system",
+        cash("^Ausz[.]/Aufw[.] nach ökon[.] Gliederung"),
+        1e6
+      ))
+    }
+    return(bind_rows(
+      fb_line("3102", "Tertiary education", "Universities", cash("^31[.]02 Tertiäre Bildung"), 1e6),
+      fb_line(
+        "3103",
+        "Research and development",
+        "Research",
+        cash("^31[.]03 Forschung und Entwicklung"),
+        1e6
+      )
+    ))
+  }
+  if (startsWith(feed, "SE")) {
+    item <- function(id, name, label) {
+      a <- loc(paste0("Anslagsutveckling +", id, " +", name), 10)
+      fb_check(a, "Tusental kronor")
+      new <- str_remove(fb_row(a, paste0("^", year, " Förslag ")), "^.*Förslag ")
+      old <- str_match(
+        fb_row(a, paste0("^", past, " Anslag ")),
+        "Anslag ([0-9]{1,3}(?: [0-9]{3})+)[1-9]? Utgiftsprognos"
+      )[, 2]
+      fb_line(str_replace(id, ":", "_"), label, "Research", fb_num(c(new, old)), 1e3)
+    }
+    if (feed == "SE09") {
+      return(item("6:2", "Forskningsrådet", "Forte research grants"))
+    }
+    return(bind_rows(
+      item("2:4", "Uppsala", "Uppsala research and doctoral training"),
+      item("2:6", "Lunds", "Lund research and doctoral training"),
+      item("2:16", "Karolinska", "Karolinska research and doctoral training"),
+      item("3:1", "Vetenskapsrådet", "Swedish Research Council research and information")
+    ))
+  }
+  if (startsWith(feed, "DK")) {
+    fb_check(s, paste("for finansåret", year))
+    account <- function(id, label, title, kind, scope) {
+      i <- tail(
+        grep(paste0("^", str_replace_all(id, fixed("."), "[.]"), "[.] ", label, " [(]"), s),
+        1
+      )
+      stopif(!length(i), "Account missing ", id)
+      headers <- which(str_detect(s, paste("Mio. kr.", year - 3, year - 2, past, year, year + 1)))
+      j <- min(headers[headers > i], Inf)
+      stopif(j - i > 120 || !str_detect(s[j - 1], "R R B F BO1"), "Check Danish column order.")
+      values <- str_split_1(fb_row(s[j + 1:6], paste0("^", kind, " ")), " ")
+      stopif(length(values) != 8, "Check Danish units.")
+      fb_line(str_remove_all(id, fixed(".")), title, scope, fb_num(values[c(5, 4)], ".", ","), 1e6)
+    }
+    if (feed == "DK16") {
+      return(account(
+        "16.35.01",
+        "Statens Serum Institut",
+        "Statens Serum Institut net appropriation",
+        "Nettoudgiftsbevilling",
+        "Public health institute"
+      ))
+    }
+    return(account(
+      "19.41.12",
+      "Danmarks Frie Forskningsfond",
+      "Independent Research Fund appropriation",
+      "Udgiftsbevilling",
+      "Research"
+    ))
+  }
+  if (feed == "MT") {
+    fb_check(s, paste(year - 2, past, year))
+    item <- function(code, name, label, scope) {
+      v <- fb_row(s, paste0("^", code, " ", name, " [0-9,]+ [0-9,]+ [0-9,]+$"))
+      fb_line(code, label, scope, fb_num(rev(tail(str_split_1(v, " "), 2)), ","))
+    }
+    return(bind_rows(
+      item(
+        "5228",
+        "University of Malta Academic Research Fund",
+        "University of Malta Academic Research Fund",
+        "Research"
+      ),
+      item("6701", "University of Malta", "University of Malta recurrent grant", "Universities")
+    ))
+  }
+  if (feed == "LT") {
+    fb_check(s, paste(past, "m.", year, "m."))
+    fb_check(s, "tūkst. eurų")
+    item <- function(id, name, label, scope) {
+      v <- str_split_1(
+        str_trim(str_remove(fb_row(s, paste0("^", name, " [0-9]")), fixed(name))),
+        " "
+      )
+      z <- fb_num(v[1:3], ".")
+      stopif(z[2] - z[1] != z[3], "Lithuanian change column does not reconcile.")
+      fb_line(id, label, scope, z[2:1], 1e3)
+    }
+    return(bind_rows(
+      item("LMT", "Lietuvos mokslo taryba", "Research Council of Lithuania", "Research"),
+      item("VU", "Vilniaus universitetas", "Vilnius University", "Universities"),
+      item(
+        "LSMU",
+        "Lietuvos sveikatos mokslų",
+        "Lithuanian University of Health Sciences",
+        "Universities"
+      ),
+      item(
+        "NVI",
+        "Nacionalinis vėžio institutas",
+        "National Cancer Institute",
+        "Public health institute"
+      )
+    ))
+  }
+  if (feed == "LU") {
+    fb_check(s, paste("Article Code", year - 2, past, year))
+    item <- function(id, pat, name, scope) {
+      v <- loc(pat, 4)
+      r <- fb_row(v, "[0-9.]+ [0-9.]+ [0-9.]+$")
+      fb_line(id, name, scope, fb_num(rev(tail(str_split_1(r, " "), 2)), "."))
+    }
+    return(bind_rows(
+      item(
+        "41014",
+        "^41[.]014 +04[.]60 +Dotation au Fonds national de la recherche",
+        "National Research Fund grant",
+        "Research"
+      ),
+      item(
+        "41024",
+        "^41[.]024 +04[.]60 .*Luxembourg Institute of Health",
+        "Luxembourg Institute of Health grant",
+        "Public health institute"
+      )
+    ))
+  }
+  if (feed == "EE") {
+    fb_check(s, paste(past, "RE", year, "RE"))
+    fb_check(s, "tuhandetes eurodes")
+    item <- function(code, pattern, label, scope) {
+      v <- fb_fields(fb_row(x, pattern))
+      j <- which(str_detect(v, "^-[0-9]"))[1]
+      a <- fb_num(v[j + 1:3])
+      stopif(abs(a[2] - a[1] - a[3]) > 1 || any(a[1:2] > 0), "Estonian expense signs changed.")
+      fb_line(code, label, scope, -a[2:1], 1e3)
+    }
+    return(bind_rows(
+      item("ETAG", "^10[.]88 +Teadussüsteemi programm", "Research system programme", "Research"),
+      item(
+        "TAI",
+        "^19[.]13 +Tervise Arengu Instituut",
+        "National Institute for Health Development operating costs",
+        "Public health institute"
+      )
+    ))
+  }
+  if (feed == "PT") {
+    a <- loc("^Quadro .*Saúde [(]PL[0-9]+[)] .*Conta do .*Legado$", 36)
+    fb_check(a, paste(past, year))
+    fb_check(a, "milhões de euros")
+    fb_check(a, "Estimativa Orçamento")
+    item <- function(code, pat, label, scope) {
+      v <- fb_fields(fb_row(
+        x[grep("^Quadro .*Saúde [(]PL[0-9]+[)] .*Conta do .*Legado$", x) + 1:36],
+        pat
+      ))
+      a <- fb_num(v[2:5], " ", ",")
+      fb_line(code, label, scope, a[c(3, 1)], 1e6)
+    }
+    return(bind_rows(
+      item(
+        "HEALTH",
+        "^Despesa total consolidada",
+        "Health programme including recovery plan",
+        "Health system"
+      ),
+      item("CAP", "^Despesa de capital", "Health capital including recovery plan", "Health capital")
+    ))
+  }
+  if (feed == "SI") {
+    read_si <- function(p, y) {
+      a <- str_squish(fb_lines(p))
+      fb_check(head(a, 6), as.character(y))
+      fb_check(a, "v EUR")
+      segment <- a[which(str_detect(a, "^3370 Ministrstvo za izobraževanje"))[1] + 0:15]
+      lines <- c(
+        fb_row(a, "^27 MINISTRSTVO ZA ZDRAVJE [0-9.]+$"),
+        fb_row(segment, "^050201 Raziskovalni programi"),
+        fb_row(segment, "^050204 Podporno okolje")
+      )
+      fb_num(str_extract(lines, "[0-9.]+$"), ".")
+    }
+    v <- cbind(read_si(doc, year), read_si(other, past))
+    return(bind_rows(
+      fb_line("27", "Health ministry", "Health ministry", v[1, ]),
+      fb_line("050201", "Research programmes and projects", "Research", v[2, ]),
+      fb_line("050204", "Research support and infrastructure", "Research infrastructure", v[3, ])
+    ))
+  }
+  stop("No reader for ", feed)
+}
+
+
+# Release discovery is separate from extraction. New annual releases need
+# both a unique document link and the expected dates inside the document.
+fb_discover <- function(feed, y, download) {
+  country <- substr(feed, 1, 2)
+  part <- substr(feed, 3, 4)
+  links <- function(site, pattern, by_text = FALSE) {
+    nodes <- read_html(download(site)) |> xml_find_all("//a[@href]")
+    urls <- url_absolute(xml_attr(nodes, "href"), site)
+    z <- if (by_text) str_squish(xml_text(nodes)) else urls
+    unique(urls[!is.na(urls) & !is.na(z) & str_detect(z, regex(pattern, ignore_case = TRUE))])
+  }
+  find <- function(...) fb_one(links(...), paste(feed, y, "release"))
+  edition <- function(a, b = "") c(url = unname(a), second = unname(b))
+  sitemap <- function(url) {
+    f <- download(url)
+    if (endsWith(url, ".gz")) {
+      f <- gzfile(f, "rb")
+      on.exit(close(f))
+    }
+    read_xml(f) |> xml_find_all("//*[local-name()='loc']") |> xml_text()
+  }
+  if (country == "DE") {
+    index <- sitemap("https://www.bundestag.de/service-sitemap-de-sitemap_index.xml")
+    archive <- unique(unlist(map(index, sitemap)))
+    pages <- str_subset(archive, paste0("/textarchiv/", y - 1, "/kw[0-9]+-de-gesundheit-[0-9]+$"))
+    site <- fb_one(tail(sort(pages), 1), "Bundestag health debate")
+    draft <- find(site, paste0(" - Gesetzentwurf: Entwurf .*Haushaltsjahr ", y, " "), TRUE)
+    report <- links(site, paste0(" - Bericht: .*Haushaltsjahr ", y, " "), TRUE)
+    return(edition(draft, if (feed == "DE15" && length(report) == 1L) report else ""))
+  }
+  if (country == "AT") {
+    home <- "https://www.bmf.gv.at/themen/budget.html"
+    entry <- find(home, paste0("/budget-[0-9-]*", y, "[0-9-]*[.]html$"))
+    toc <- find(entry, paste0("bfg", y, "/teilhefte/_start_teilhefte.htm"))
+    return(edition(find(toc, paste0("/UG", part, "_Teilheft_", y, ".pdf$"))))
+  }
+  if (country == "DK") {
+    entries <- sitemap("https://fm.dk/sitemap/")
+    page <- fb_one(
+      str_subset(entries, paste0("/forslag-til-finanslov-for-finansaaret-", y, "/$")),
+      "Danish proposal"
+    )
+    return(edition(find(page, paste0("/", part, "-[^/]+[.]pdf$"))))
+  }
+  if (country == "SE") {
+    home <- "https://www.regeringen.se/sveriges-regering/finansdepartementet/statens-budget/"
+    bill <- fb_one(
+      str_subset(links(home, paste("Budgetpropositionen för", y), TRUE), "/proposition/"),
+      "Swedish bill"
+    )
+    return(edition(find(bill, paste0("utgiftsomrade-", as.integer(part), "-.*[.]pdf$"))))
+  }
+  if (country == "PL") {
+    bill <- function(yr) {
+      page <- find(
+        "https://www.gov.pl/web/finanse/ustawy-budzetowe",
+        paste0("/budzet-na-", yr, "$")
+      )
+      bills <- find(page, "^Projekty ustaw$", TRUE)
+      gov <- find(bills, "Projekt przekazany do Sejmu", TRUE)
+      find(gov, paste0("^Projekt ustawy budżetowej na rok ", yr, ".*[.]zip"), TRUE)
+    }
+    return(edition(bill(y), bill(y - 1L)))
+  }
+  if (country == "SI") {
+    home <- "https://www.gov.si/teme/sprejeti-proracun/sprejeti-proracuni-republike-slovenije/"
+    bill <- function(yr, stage) {
+      page <- find(
+        home,
+        paste0("^", stage, " proračuna Republike Slovenije za leto ", yr, "$"),
+        TRUE
+      )
+      find(page, "^Posebni del proračuna$", TRUE)
+    }
+    return(edition(bill(y, "Spremembe"), bill(y - 1L, "Rebalans")))
+  }
+  if (country == "LT") {
+    page <- find(
+      "https://finmin.lrv.lt/lt/veiklos-sritys/biudzetas/biudzetu-projektai/",
+      paste0("^", y, ".*biudžeto projektas"),
+      TRUE
+    )
+    return(edition(find(page, paste0("^", y - 1, ".*pokyčiai pagal asignavimų valdytojus"), TRUE)))
+  }
+  url <- switch(
+    country,
+    FI = paste0(
+      "https://budjetti.vm.fi/indox/opendata/",
+      y,
+      "/tae/hallituksenEsitys/",
+      y,
+      "-tae-hallituksenEsitys-",
+      part,
+      ".csv"
+    ),
+    NL = find(
+      "https://www.rijksfinancien.nl/open-data/Rijksbegrotingsstaten",
+      paste0("Begrotingsstaten_[0-9]+-", y, ".csv$")
+    ),
+    IE = paste0("https://www.whereyourmoneygoes.gov.ie/en/health/", y, "/"),
+    EE = find(
+      paste0("https://fin.ee/", y, "-riigieelarve"),
+      "eelnõu seletuskiri koos lisadega[.]pdf",
+      TRUE
+    ),
+    LU = find(
+      paste0("https://budget.public.lu/lb/budget", y, "/links-dokumenter.html"),
+      paste0("budget-", y, "-vol1[^/]*.pdf$")
+    ),
+    MT = find(
+      paste0("https://finance.gov.mt/budget", y %% 100, "/"),
+      paste0(y, "-Financial-Estimates-Draft.pdf$")
+    ),
+    PT = find("https://www.oe.gov.pt/documentos/", paste0("/relatorio-oe", y %% 100, ".pdf$")),
+    stop("Unsupported budget source ", feed)
+  )
+  edition(url)
+}
+
+# Only public publisher domains used by the supported readers may be fetched.
+fb_downloader <- function(end) {
+  hosts <- c(
+    "www.bundestag.de",
+    "dserver.bundestag.de",
+    "www.bmf.gv.at",
+    "service.bmf.gv.at",
+    "fm.dk",
+    "www.regeringen.se",
+    "fin.ee",
+    "www.fin.ee",
+    "www.gov.pl",
+    "www.gov.si",
+    "finmin.lrv.lt",
+    "budjetti.vm.fi",
+    "www.rijksfinancien.nl",
+    "www.whereyourmoneygoes.gov.ie",
+    "budget.public.lu",
+    "finance.gov.mt",
+    "www.oe.gov.pt"
+  )
+  function(url) {
+    parts <- httr2::url_parse(url)
+    stopif(
+      !identical(parts$scheme, "https") ||
+        !parts$hostname %in% hosts ||
+        !is.null(parts$username) ||
+        !is.null(parts$port),
+      "Use an official HTTPS budget URL."
+    )
+    # Annual documents are immutable by URL. Recheck indexes on each monthly pull.
+    fixed_url <- str_detect(url, "[.](pdf|csv)$|/attachment/|/health/[0-9]+/$")
+    dir <- mkdir(file.path(cache_home, "budgets", if (fixed_url) "editions" else end))
+    path <- file.path(dir, paste0(digest::digest(url, algo = "sha256", serialize = FALSE), ".bin"))
+    if (!file.exists(path)) {
+      pause_host(parts$hostname, .4)
+      replace_file(path, function(file) {
+        resp <- request(url) |>
+          req_user_agent("AcademicGovernmentMonitor/6.0 (public budget data)") |>
+          req_timeout(if (str_detect(url, "dserver")) 300 else 90) |>
+          req_retry(max_tries = 2, max_seconds = 100) |>
+          req_perform(path = file)
+        stopif(file.size(file) == 0, "Empty budget response.")
+        if (fixed_url) {
+          magic <- readBin(file, "raw", n = 5)
+          if (endsWith(url, ".pdf")) {
+            stopif(!identical(magic, charToRaw("%PDF-")), "Expected an official PDF.")
+          }
+          if (str_detect(url, "/attachment/")) {
+            stopif(!identical(head(magic, 2), charToRaw("PK")), "Expected a ZIP of budget annexes.")
+          }
+        }
+      })
+    }
+    path
+  }
+}
+
+fb_reader <- function(download) {
+  cache <- new.env(parent = emptyenv())
+  pdf <- function(url) {
+    if (is.null(cache[[url]])) {
+      cache[[url]] <- fb_pdf(download(url))
+    }
+    cache[[url]]
+  }
+  function(feed, year, url, second) {
+    if (feed %in% c("IE", "FI29", "FI33", "NL")) {
+      return(fb_structured(feed, year, download(url)))
+    }
+    if (feed == "PL") {
+      x <- fb_poland(download(url), year)
+      y <- fb_poland(download(second), year - 1L)
+      return(bind_rows(
+        fb_line("730", "Higher education and science", "Research", c(x[1], y[1]), 1e3),
+        fb_line("851", "State budget health expenditure", "Health system", c(x[2], y[2]), 1e3)
+      ))
+    }
+    doc <- pdf(url)
+    other <- if (nzchar(second)) pdf(second) else NULL
+    if (startsWith(feed, "DE")) {
+      return(fb_germany(feed, year, doc, other))
+    }
+    fb_national(feed, year, doc, other)
+  }
+}
+
+
+# Store successful extracts separately from the core panel. Switching budgets
+# on or off, or pinning a different edition, never invalidates US searches.
+fb_key <- function(row) {
+  paste(row$feed, row$year, row$Auto, row$url, row$second, sep = "|", recycle0 = TRUE)
+}
+
+fb_collect <- function(settings, end, download = fb_downloader(end), discover = TRUE) {
+  parse <- fb_reader(download)
+  yr <- as.integer(substr(end, 1, 4))
+  collect <- function(row) {
+    feed <- row$feed
+    y <- row$year
+    urls <- c(url = row$url, second = row$second)
+    flag <- ""
+    attempt <- function(y) {
+      tryCatch(
+        {
+          u <- fb_discover(feed, y, download)
+          # Retain the verified revision if it has moved off the debate page.
+          if (feed == "DE15" && y == row$year && u[["url"]] == row$url && !nzchar(u[["second"]])) {
+            u["second"] <- row$second
+          }
+          list(year = y, urls = u, data = parse(feed, y, u[["url"]], u[["second"]]))
+        },
+        error = function(e) NULL
+      )
+    }
+    found <- NULL
+    if (discover && row$Auto == "Yes") {
+      # In the first part of a year, the next bill is usually not out yet.
+      for (candidate in c(yr + 1L, yr)) {
+        if (candidate < y) {
+          next
+        }
+        found <- attempt(candidate)
+        if (!is.null(found)) break
+      }
+      if (is.null(found)) {
+        flag <- "Release check failed. Using linked edition."
+      } else {
+        y <- found$year
+        urls <- found$urls
+        if (y < yr + 1L) flag <- "Next fiscal year unverified. Showing current year."
+      }
+    }
+    data <- if (!is.null(found)) {
+      found$data
+    } else {
+      tryCatch(
+        parse(feed, y, urls[["url"]], urls[["second"]]),
+        error = function(e) e
+      )
+    }
+    in_range <- y >= yr && (y <= yr + 1L || (feed %in% c("AT24B", "AT31B") && y == yr + 2L))
+    if (inherits(data, "error")) {
+      flag <- paste("Review source.", str_trunc(str_squish(conditionMessage(data)), 150))
+      data <- tibble(
+        code = "CHECK",
+        measure = row$Coverage,
+        sector = "Source check",
+        amount = NA_real_,
+        prior_amount = NA_real_
+      )
+    } else if (y < yr) {
+      flag <- "Stale edition. Review FY and source links."
+    } else if (!in_range) {
+      flag <- "Outside report horizon. Check fiscal year."
+    }
+    if (nzchar(flag)) {
+      message(feed, " | ", flag)
+    }
+    data |>
+      mutate(
+        key = fb_key(row),
+        budget_feed = feed,
+        period = as.character(y),
+        source_url = if_else(code == "15_REV", urls[["second"]], urls[["url"]]),
+        prior_url = if (feed %in% c("PL", "SI")) urls[["second"]] else urls[["url"]],
+        budget_checked = as.character(Sys.Date()),
+        flag = flag,
+        eligible = is.finite(amount) & in_range
+      )
+  }
+  map_dfr(seq_len(nrow(settings)), function(i) collect(settings[i, ]))
+}
+
+forward_budgets <- function(end, refresh = FALSE) {
+  config <- forward_inputs()
+  sources <- config |> filter(feed != "FR")
+  sources$key <- fb_key(sources)
+  cache <- file.path("cache", "budgets", paste0(end, ".rds"))
+  example <- "snapshot/2026-11/forward.rds"
+  saved <- tibble(key = character())
+  if (!refresh && end == "2026-11") {
+    stopif(
+      !identical(sha(example), readLines("snapshot/2026-11/forward.sha256", n = 1L)),
+      "Incomplete budget snapshot. Download the full project."
+    )
+    saved <- readRDS(example)
+  }
+  if (!refresh && file.exists(cache)) {
+    local <- readRDS(cache)
+    saved <- bind_rows(local, anti_join(saved, local, by = "key"))
+  }
+  missing <- anti_join(sources, saved, by = "key")
+  if (nrow(missing)) {
+    message("Checking ", nrow(missing), " national budget sources")
+    prepare_country_reader()
+    fresh <- fb_collect(missing, end)
+    saved <- bind_rows(saved, fresh)
+    # Leave failed downloads out of the parsed cache so a rerun can retry.
+    keep <- saved |> filter(is.finite(amount))
+    replace_file(cache, function(path) saveRDS(keep, path))
+  }
+  publishers <- c(
+    AT = "BMF",
+    DE = "Bundestag",
+    DK = "Finansministeriet",
+    EE = "Rahandusministeerium",
+    FI = "Valtiovarainministeriö",
+    IE = "Where Your Money Goes",
+    LT = "Finansų ministerija",
+    LU = "Budget Luxembourg",
+    MT = "Ministry for Finance",
+    NL = "Rijksfinanciën",
+    PL = "Ministerstwo Finansów",
+    PT = "Orçamento do Estado",
+    SE = "Regeringen",
+    SI = "Ministrstvo za finance"
+  )
+  rows <- tibble()
+  if (nrow(sources)) {
+    rows <- saved |>
+      inner_join(
+        select(sources, key, country, basis, prior_basis),
+        by = "key",
+        relationship = "many-to-one"
+      ) |>
+      mutate(
+        series = paste("FB", str_remove(budget_feed, "B$"), code, sep = "_"),
+        source = unname(publishers[country]),
+        frequency = "Annual",
+        currency = recode(country, DK = "DKK", PL = "PLN", SE = "SEK", .default = "EUR"),
+        detail = code,
+        forward_budget = TRUE,
+        basis = if_else(code == "15_REV", "Committee revision", basis)
+      ) |>
+      # The second Austrian budget year may also become the main edition.
+      arrange(desc(eligible), budget_feed) |>
+      distinct(series, period, .keep_all = TRUE) |>
+      select(-key, -code)
+  }
+  list(rows = rows, fr = "FR" %in% config$feed)
 }

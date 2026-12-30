@@ -1,6 +1,8 @@
 # Source credits and distribution notes
 
-The November 2026 sample is stored in `snapshot/2026-11/source_tables.rds`. The Excel workflow exports seven tables at `output/Current/Monitor_Data.xlsx`.
+The November 2026 sample is stored in `snapshot/2026-11/source_tables.rds` and `snapshot/2026-11/forward.rds`. The Excel workflow exports seven tables at `output/Current/Monitor_Data.xlsx`.
+
+**National budgets.** [Forward Budgets](../inputs/Monitor_inputs.xlsx) lists the official fiscal documents and the comparison used for each series. The source register gives the sample editions. The workbook retains the publisher and URLs for each extracted pair. The monitor converts amounts to whole local currency units and computes changes. The German committee revision and original bill share one comparison budget. The French proposal rows come from the operator subsidy annex credited below.
 
 The [source register](sources.csv) identifies each series, its public source and the filters used in the November sample. The monitor team selected recipients, converted units, applied comparison windows, linked registries and calculated changes. None of the source organisations endorses these calculations.
 

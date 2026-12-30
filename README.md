@@ -1,6 +1,6 @@
 # Monthly Academic & Government Monitor
 
-**One RStudio run produces one Excel workbook with seven filterable tables.** The first run uses the saved November 2026 records. The full example has 347,196 rows.
+**One RStudio run produces one Excel workbook with seven filterable tables.** The November 2026 example has 347,255 rows, including 69 forward budget comparisons across 15 EU countries.
 
 [Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
 
@@ -39,6 +39,7 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 | Horizon Health | European grants · `tblEuropeanGrants` · `source = CORDIS`, `horizon_health = TRUE` | Group by `country`, sum `amount_eur`. Use the largest six countries in the latest year. |
 | Horizon Health cohort | EU funding · `tblEUFunding` · `series = EU_HEALTH_347` | Sum `amount` and `prior_amount`. Average `increased` and format as a percentage for the share of recipients with higher commitments. |
 | Government health R&D budgets | EU funding · `series = gba_nabsfin07`, `detail = NABS07`, `eligible = TRUE` | Use one common calendar year in `period`. Group by `country_name` and compare `amount` with `prior_amount`. Inspect `flag` for provisional or estimated figures. |
+| Forward national budgets | EU funding · `forward_budget = TRUE`, `eligible = TRUE` | Select a fiscal year and stage. Use `measure` and `detail` as row labels. Plot `prior_amount` and `amount` in one currency or compare individual `amount_yoy` values. Turn off grand totals. |
 | National vs. Horizon Health growth | EU funding · `tblEUFunding` · `eligible = TRUE` · series DE_FK, FR_ANR, ES_AES, AT_FWF | Group by `country` and `period`. Divide latest `amount` by the prior year's amount and subtract 1. Compare with Horizon Health growth for the same countries and year ends. |
 
 **Mentions and award detail**
@@ -61,6 +62,36 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 
 These sources can overlap. Keep appropriations, signed grants and expenditure separate. Annual releases can lag national headlines. The workbook does not track every ministry proposal or the entire healthcare budget, which also funds care delivery, staff and reimbursement.
 
+## Forward budgets
+
+Open **Forward Budgets** in [Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 22 controls cover 15 countries with verifiable line items and prior-year comparisons. Wider EU27 monitoring continues through the existing Eurostat, national and Horizon sources. The other 12 countries have no verified forward series in this release.
+
+1. Leave **Enabled** and **Auto** at **Yes** for annual discovery on new monthly runs. Switch **Enabled** to **No** to omit a feed. Use **Auto = No** to pin an edition. Change **FY**, **Source URL** and, where used, **Second URL** together. Keep **Feed** and **Country** stable. Each reader checks specific document headings or account codes. Adding a new source requires a corresponding reader in [R/europe.R](R/europe.R).
+2. Run **run_monitor.R** as usual. Budget edits reuse the saved US and grant data. A new issue checks official release pages and reuses downloaded annual files. The first live run can take several minutes, especially for the German bill (about 276 MB). A full `refresh` downloads fresh copies. France follows the existing PLF catalogue. Its switch only controls which rows appear in the forward view.
+3. In **EU funding**, filter **forward_budget = TRUE** to include French proposals under their existing category. Check **flag** before filtering **eligible = TRUE**. If a new release cannot be verified, the reader can retain a validated edition under its actual fiscal year with a warning. An unreadable pair has blank values. Stale editions are ineligible. **budget_checked** records the extraction date. Saved issues can include documents available after month-end.
+
+**Reading the change.** `period` is the fiscal year of `amount`. The previous year's `prior_amount` uses the benchmark in `prior_basis`. The two URL columns link to the underlying documents. Growth is blank for a zero base. Values use whole EUR, DKK, PLN or SEK. Compare like stages and scopes. Keep a ministry total separate from its research chapter, a capital line separate from its parent and a draft separate from its revision. Capital includes assets beyond lab equipment.
+
+| Country | Lines tracked | Current / prior basis |
+|---|---|---|
+| Austria | Health, tertiary education and research cash budgets | Approved / prior budget. The second year of the joint budget is pinned separately. |
+| Denmark | Statens Serum Institut and Independent Research Fund | Proposal / appropriation |
+| Estonia | Research system and National Institute for Health Development | Proposal / budget |
+| Finland | Universities, Research Council, THL and Occupational Health Institute | Proposal / original budget |
+| France | Inserm, INCa, ANR and CNRS by programme and type of subsidy | PLF proposal / initial law |
+| Germany | Health and research ministries, chapter 1504, four life sciences lines and six institutes' total and capital plans | Proposal / budget or plan. A separate health ministry row shows the committee revision. |
+| Ireland | Gross health expenditure and capital | Budget estimate / revised estimate |
+| Lithuania | Research Council, two universities and National Cancer Institute | Proposal / allocation |
+| Luxembourg | National Research Fund and Luxembourg Institute of Health | Proposal / budget |
+| Malta | University of Malta and its Academic Research Fund | Draft / approved estimate |
+| Netherlands | Public health, science policy and university education | Proposal / proposal |
+| Poland | State health and higher education and science spending | Proposal / proposal |
+| Portugal | Health programme total and capital including recovery funds | Proposal / execution estimate |
+| Slovenia | Health ministry, research programmes and infrastructure | Amended / rebalanced budget |
+| Sweden | Forte, Research Council and research at Karolinska, Lund and Uppsala | Proposal / updated appropriation |
+
+For example, filter `country = DE` and `period = 2027`. The ministry proposal (`FB_DE15_15`) and committee revision (`FB_DE15_15_REV`) use the same prior budget. For a closer view of lab investment, select `sector = Institute capital` and divide the sum of `amount` by the sum of `prior_amount`, then subtract one.
+
 ## Edit NIH grant mentions
 
 Open **NIH grant mentions** in [inputs/Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 15 starting rules search NIH award titles and abstracts independently of the PubMed **Searches** and S10 **Platforms** sheets.
@@ -75,7 +106,7 @@ Save the inputs, close the generated workbook and source **run_monitor.R** with 
 ## How the refresh works
 
 - [R/sources.R](R/sources.R) handles packages, dates, refreshes and US data. A new month normally reuses matching US history, refreshes at least four months and reruns the PubMed search panel. Put your contact email in `NCBI_EMAIL` in your user-level `.Renviron` for live queries. `NCBI_API_KEY` is optional. Keep the local `cache/` private.
-- [R/europe.R](R/europe.R) refreshes EU and UK grants through two months before the report month. National releases follow their own calendars. For regular Swedish API use, set `SWECRIS_TOKEN`. Three national sources in Bulgaria, Italy and Lithuania use the optional CRAN reader `pdftools`, installed automatically from binaries where supported on Windows and macOS. Unavailable national feeds have blank values and a reason in `flag`. Core feed failures leave the last workbook in place.
+- [R/europe.R](R/europe.R) refreshes EU and UK grants through two months before the report month. National releases follow their own calendars. For regular Swedish API use, set `SWECRIS_TOKEN`. PDF sources including most national budgets use the CRAN package `pdftools`. R tries to install the binary automatically on Windows and macOS. If needed, run `install.packages("pdftools")` in RStudio. Unavailable national feeds have blank values and a reason in `flag`. Core feed failures leave the last workbook in place.
 - [R/excel.R](R/excel.R) assembles the tables, checks keys and totals, then writes Excel. The script keeps award commitments, cash outlays, budgets and spending distinct. Separate currencies and funding sources before aggregating.
 
 [Source register](docs/sources.csv) · [Domestic programme definitions](inputs/national_dictionary.csv) · [Source credits](docs/DATA_CREDITS.md)

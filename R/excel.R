@@ -598,7 +598,10 @@ eu_funding_table <- function(records, grants, cohort) {
       eligible = is.finite(amount),
       updated
     )
+  # Reuse the operator subsidy rows. France publishes both years in one table.
+  report_year <- as.integer(substr(records$end, 1, 4))
   fr <- map_dfr(c("lfi", "plf"), function(k) {
+    proposed <- k == "plf" && isTRUE(records$forward$fr)
     records$health$fr_subsidies |>
       transmute(
         country = "FR",
@@ -611,7 +614,21 @@ eu_funding_table <- function(records, grants, cohort) {
         frequency = "Annual",
         basis = if (k == "lfi") "Initial law" else "Proposed budget",
         detail = category,
-        eligible = is.finite(amount)
+        forward_budget = proposed,
+        budget_feed = if (proposed) "FR" else NA_character_,
+        prior_basis = if (proposed) "Initial law" else NA_character_,
+        prior_amount = if (proposed) lfi_eur else NA_real_,
+        source_url = if (proposed) records$health$fr_budget_site else NA_character_,
+        prior_url = source_url,
+        budget_checked = if (proposed) as.character(records$asof) else NA_character_,
+        flag = case_when(
+          proposed & plf_year < report_year ~ "Stale French proposal.",
+          proposed & plf_year > report_year + 1L ~ "Outside report horizon.",
+          proposed & plf_year == report_year ~ "Next fiscal year unverified. Showing current year.",
+          TRUE ~ NA_character_
+        ),
+        eligible = is.finite(amount) &
+          (!proposed | between(plf_year, report_year, report_year + 1L))
       )
   })
   # These budget schedules are different views. Exclude the payment subtotal.
@@ -646,14 +663,17 @@ eu_funding_table <- function(records, grants, cohort) {
     )
   institutions <- cohort_funding(grants, cohort, records$europe$cut) |>
     mutate(updated = records$europe$cordis$archive_date)
-  bind_rows(e, n, c, de, fr, assets, pay, institutions) |>
+  bind_rows(e, n, c, de, fr, assets, pay, institutions, records$forward$rows) |>
     mutate(
       country_name = unname(eu27[country]),
       updated = data_date(updated),
+      forward_budget = coalesce(forward_budget, FALSE),
+      budget_checked = data_date(budget_checked),
       amount_yoy = if_else(prior_amount > 0, amount / prior_amount - 1, NA_real_),
       increased = as.integer(amount > prior_amount),
       national_headline = coalesce(national_headline, FALSE),
       category = case_when(
+        forward_budget & country != "FR" ~ "Forward budget",
         series == "EU_HEALTH_347" ~ "Horizon Health cohort",
         series %in% dictionary$series ~ "National series",
         source == "Eurostat" ~ "Eurostat",
@@ -683,7 +703,13 @@ eu_funding_table <- function(records, grants, cohort) {
       updated,
       prior_amount,
       amount_yoy,
-      increased
+      increased,
+      forward_budget,
+      budget_feed,
+      prior_basis,
+      budget_checked,
+      source_url,
+      prior_url
     ) |>
     arrange(country, desc(period), source, series, sector, detail)
 }
@@ -730,6 +756,18 @@ check_data_tables <- function(a, records) {
   stopif(
     anyDuplicated(p[c("country", "period", "source", "series", "sector", "detail", "basis")]) > 0,
     "Duplicate EU funding observation."
+  )
+  budget <- filter(p, forward_budget)
+  stopif(
+    anyNA(budget[c("budget_feed", "budget_checked", "basis", "prior_basis")]) ||
+      any(
+        budget$eligible &
+          (!is.finite(budget$prior_amount) |
+            !startsWith(budget$source_url, "https://") |
+            !startsWith(budget$prior_url, "https://"))
+      ) ||
+      any(!budget$eligible & (is.na(budget$flag) | budget$flag == "")),
+    "Review forward budget pairs and sources."
   )
   # Reconcile the two completed years to raw allocations by signature month,
   # independent of the Excel year labels and the user's visible month range.
@@ -952,9 +990,12 @@ data_width <- function(key, kind) {
     funder = 27,
     reference_institute = 30,
     series = 20,
-    measure = 38,
+    measure = 48,
     basis = 30,
-    sector = 17,
+    prior_basis = 28,
+    source_url = 52,
+    prior_url = 52,
+    sector = 26,
     detail = 25,
     country_name = 19,
     funding = 33,

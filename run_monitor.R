@@ -23,6 +23,7 @@ monitor <- local({
   end <- resolve_month(report_month)
   check_excel_months(months_to_export)
   records <- get_records(end, refresh)
+  records$forward <- forward_budgets(end, refresh)
   tables <- build_tables(records)
   tables <- excel_window(tables, end, records$europe$cut, months_to_export)
   save_excel(tables, "output/Current/Monitor_Data.xlsx")
