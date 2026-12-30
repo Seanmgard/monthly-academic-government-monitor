@@ -45,6 +45,17 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 - **NIH** contains one eligible parent notice per `appl_id`, dated by award notice. Filter `type = 1` and `mechanism = RP` for new research projects. To reproduce grant mentions, filter `platform_owners` or `grant_mentions` and use `fy` as columns. Count application IDs and sum `award_usd` once per ID. Amounts cover the entire award. The final fiscal year can be partial.
 - **NSF** (`tblNSF`) contains one ID per award. Its obligation field is cumulative. **Contracts** (`tblContracts`) contains signed procurement actions, including negative adjustments.
 
+## Edit NIH grant mentions
+
+Open **NIH grant mentions** in [inputs/Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 15 starting rules search NIH award titles and abstracts independently of the PubMed **Searches** and S10 **Platforms** sheets.
+
+1. Edit an existing row or add a row below it. Choose **Yes** under **Enabled**, give it a unique **ID** and enter the **Mention** label you want to see in `grant_mentions`. Keep existing IDs stable.
+2. Enter plain words or phrases in **Keywords**, separated by commas. Any one can match. The search ignores case and treats spaces and hyphens as separators. Set **Join words** to **Yes** to match both `NovaSeq X` and `NovaSeqX`.
+3. For an ambiguous name, add comma-separated **Context** fragments. For example, the Revio rule requires a term such as PacBio or HiFi somewhere in the same grant. Leave this field blank to accept the keyword alone.
+4. Use the same **Owner** for related products. Excel lists each owner once per grant in `platform_owners`. **Ticker** is an optional reference. For a general topic, leave both blank.
+
+Save the inputs, close the generated workbook and source **run_monitor.R** with `refresh <- FALSE`. For a saved month, label edits and pausing a rule with **No** work offline. New matching rules or changed keywords can require a one-time NIH abstract download. The script reuses the local cache and keeps existing award amounts and dates. Grants without available abstracts use title text only and show `abstract_available = FALSE`. Refresh your Excel charts after the run.
+
 ## How the refresh works
 
 - [R/sources.R](R/sources.R) handles packages, dates, refreshes and US data. A new month normally reuses matching US history, refreshes at least four months and reruns the PubMed search panel. Put your contact email in `NCBI_EMAIL` in your user-level `.Renviron` for live queries. `NCBI_API_KEY` is optional. Keep the local `cache/` private.

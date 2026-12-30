@@ -14,7 +14,13 @@ packages <- c(
   "xml2",
   "openxlsx"
 )
-minimum_versions <- c(dplyr = "1.1.1", tidyr = "1.3.0", purrr = "1.0.0", readr = "2.0.0")
+minimum_versions <- c(
+  dplyr = "1.1.1",
+  tidyr = "1.3.0",
+  purrr = "1.0.0",
+  readr = "2.0.0",
+  stringr = "1.5.0"
+)
 missing_packages <- function() {
   installed <- rownames(installed.packages())
   current <- intersect(names(minimum_versions), installed)
@@ -74,6 +80,9 @@ get_records <- function(end, refresh) {
   example <- "snapshot/2026-11/source_tables.rds"
   saved <- file.path("cache", "months", paste0(end, ".rds"))
   inputs <- get_inputs()
+  # Keep mention rules separate so changing them never invalidates other sources.
+  rules <- inputs$mentions
+  inputs$mentions <- NULL
   available <- c(
     list.files("cache/months", pattern = "^[0-9]{4}-[0-9]{2}[.]rds$", full.names = TRUE),
     example
@@ -95,14 +104,14 @@ get_records <- function(end, refresh) {
     }
     seed <- readRDS(prior$path)
     stopif(!identical(seed$end, prior$month), "Incorrect month in ", prior$path)
-    if (!same_definitions(seed$cfg, inputs) || !identical(seed$mention_rules, grant_dictionary())) {
+    if (!same_definitions(seed$cfg, inputs)) {
       message("Search or classification rules changed. Rebuilding the panel.")
       seed <- NULL
     }
   }
   if (!refresh && !is.null(seed) && identical(end, seed$end)) {
     message("Using saved ", end, " records from ", prior$path)
-    return(seed)
+    return(update_mentions(seed, rules))
   }
 
   stopif(last_day(end) >= Sys.Date(), "Select a completed month in YYYY-MM format.")
@@ -111,7 +120,7 @@ get_records <- function(end, refresh) {
   if (refresh) {
     cache_home <<- file.path("cache", format(Sys.time(), "%Y%m%d-%H%M%S"))
   }
-  records <- collect_records(end, inputs, seed)
+  records <- collect_records(end, inputs, rules, seed)
   validate_records(records)
   mkdir(dirname(saved))
   replace_file(saved, function(path) saveRDS(records, path))
@@ -147,7 +156,7 @@ replace_file <- function(path, write) {
 
 # Live collection ----------------------------------------------------------
 
-collect_records <- function(end, cfg, seed = NULL, asof = as.character(Sys.Date())) {
+collect_records <- function(end, cfg, rules, seed = NULL, asof = as.character(Sys.Date())) {
   base <- months_to(end, 38L)
   freeze <- shift(end, -3L)
   # Check the Treasury release before starting the longer downloads.
@@ -159,11 +168,13 @@ collect_records <- function(end, cfg, seed = NULL, asof = as.character(Sys.Date(
   hist <- if (is.null(seed)) character() else intersect(base[base < freeze], seed$mts$month)
   fresh <- setdiff(base, hist)
   message("Reusing ", length(hist), " months of US history. Updating ", length(fresh), " months.")
-  a <- pull_nih(fresh, asof, freeze)
+  a <- pull_nih(fresh, asof, freeze, rules)
   fed <- pull_usa(fresh, asof, freeze)
   ns <- pull_nsf(fresh, asof, freeze)
   if (length(hist)) {
-    a <- bind_rows(filter(seed$nih, month %in% hist), a) |> arrange(notice, appl_id)
+    seed$nih <- filter(seed$nih, month %in% hist)
+    seed <- update_mentions(seed, rules)
+    a <- bind_rows(seed$nih, a) |> arrange(notice, appl_id)
     fed$data <- bind_rows(fed$data, filter(seed$fed$data, month %in% hist))
     fed$audit <- bind_rows(fed$audit, filter(seed$fed$audit, month %in% hist))
     ns$data <- bind_rows(ns$data, filter(seed$nsf, month %in% hist))
@@ -207,7 +218,7 @@ collect_records <- function(end, cfg, seed = NULL, asof = as.character(Sys.Date(
     end = end,
     asof = asof,
     cfg = cfg,
-    mention_rules = grant_dictionary(),
+    mention_rules = rules,
     nih = a,
     mts = mt,
     nsf = ns$data,
@@ -271,6 +282,11 @@ get_inputs <- function(folder = "inputs") {
     )) |>
       mutate(across(everything(), clean))
   }
+  stopif(
+    !"NIH grant mentions" %in% readxl::excel_sheets(f),
+    "This version needs the NIH grant mentions tab. Use the updated Monitor_inputs.xlsx."
+  )
+  mentions <- prepare_mentions(read_sheet("NIH grant mentions"))
   p <- prepare_panel(read_sheet("Searches"))
   stopif(
     any(str_detect(p$Tickers[p$Scope == "Named"], " ")),
@@ -300,6 +316,7 @@ get_inputs <- function(folder = "inputs") {
   check_unique(distinct(aliases, Supplier, Watch), "Supplier")
   list(
     panel = p,
+    mentions = mentions,
     cohort = leaders,
     aliases = aliases,
     tech = read_sheet("Technology"),
@@ -505,31 +522,137 @@ instrument_table <- function(t, tech, mfr) {
 
 # NIH platform and keyword matches -----------------------------------------
 
-# NIH application-level title and abstract screen. Retain flags, not abstracts.
-# The literal keyword rows and product-name rows are independent.
-grant_dictionary <- function() {
-  tibble::tribble(
-    ~code , ~name               , ~owner                , ~ticker , ~prefilter , ~expr                                  , ~context                                                         ,
-    "MS"  , "Mass spectrometry" , ""                    , ""      , "spectrom" , "mass[ -]+spectrometry"                , ""                                                               ,
-    "CT"  , "ctDNA"             , ""                    , ""      , "ctdna"    , "ctdna"                                , ""                                                               ,
-    "N6"  , "NovaSeq 6000"      , "Illumina"            , "ILMN"  , "novaseq"  , "novaseq[ -]*6000"                     , ""                                                               ,
-    "NX"  , "NovaSeq X family"  , "Illumina"            , "ILMN"  , "novaseq"  , "novaseq[ -]*x(?:[ -]*plus)?"          , ""                                                               ,
-    "MI"  , "MiSeq"             , "Illumina"            , "ILMN"  , "miseq"    , "miseq(?:dx|[ -]*i100(?:[ -]*plus)?)?" , ""                                                               ,
-    "SQ"  , "Sequel II"         , "PacBio"              , "PACB"  , "sequel"   , "sequel[ -]*(?:ii|2)e?"                , ""                                                               ,
-    "RV"  , "Revio"             , "PacBio"              , "PACB"  , "revio"    , "revio"                                , "pac[ -]?bio|pacific biosciences|hifi|smrt|sequenc|long[ -]read" ,
-    "VE"  , "Vega"              , "PacBio"              , "PACB"  , "vega"     , "vega"                                 , "pac[ -]?bio|pacific biosciences|smrt[ -]?(?:cell|sequenc)"      ,
-    "VI"  , "Visium"            , "10x Genomics"        , "TXG"   , "visium"   , "visium"                               , ""                                                               ,
-    "XE"  , "Xenium"            , "10x Genomics"        , "TXG"   , "xenium"   , "xenium"                               , ""                                                               ,
-    "AT"  , "Atera"             , "10x Genomics"        , "TXG"   , "atera"    , "atera"                                , "10[x×] genomics|10xgenomics|chromium|visium|xenium"             ,
-    "CX"  , "CosMx"             , "Bruker"              , "BRKR"  , "cosmx"    , "cosmx"                                , ""                                                               ,
-    "GX"  , "GeoMx"             , "Bruker"              , "BRKR"  , "geomx"    , "geomx"                                , ""                                                               ,
-    "UG"  , "UG 100"            , "Ultima Genomics"     , ""      , "ug"       , "ug[ -]*100"                           , "ultima|genom|sequenc"                                           ,
-    "AV"  , "AVITI"             , "Element Biosciences" , ""      , "aviti"    , "aviti(?:24)?"                         , ""
+# Compile literal alternatives once per run. Users never have to write regex.
+prepare_mentions <- function(sheet) {
+  tab <- "NIH grant mentions"
+  cols <- c("Enabled", "ID", "Mention", "Owner", "Ticker", "Keywords", "Join words", "Context")
+  require_cols(sheet, cols, tab)
+  x <- sheet |>
+    select(all_of(cols)) |>
+    filter(if_any(everything(), ~ .x != "")) |>
+    mutate(
+      Enabled = str_to_lower(Enabled),
+      ID = str_to_upper(ID),
+      joined = str_to_lower(`Join words`)
+    )
+  stopif(any(!x$Enabled %in% c("yes", "no")), tab, ": enter Yes or No in Enabled.")
+  stopif(anyDuplicated(x$ID[x$ID != ""]) > 0, tab, ": IDs must be unique, including paused rows.")
+  x <- filter(x, Enabled == "yes")
+  stopif(
+    any(!str_detect(x$ID, "^[A-Z0-9_-]+$")),
+    tab,
+    ": each enabled row needs an ID using letters, digits, underscores or hyphens."
   )
+  stopif(
+    any(x$Mention == "") || anyDuplicated(str_to_lower(x$Mention)) > 0,
+    tab,
+    ": give each active rule a unique Mention label."
+  )
+  stopif(
+    any(str_detect(c(x$Mention, x$Owner), fixed("|"))),
+    tab,
+    ": remove vertical bars from labels and owners. Excel uses them between matches."
+  )
+  stopif(any(!x$joined %in% c("", "yes", "no")), tab, ": Join words must be Yes, No or blank.")
+
+  alternatives <- function(value) terms_of(str_to_lower(value, locale = "en"))
+  compile <- function(words, joined) {
+    # A space in a phrase accepts a hyphen. Joining also permits no separator.
+    sep <- if (joined == "yes") "[ -]*" else "[ -]+"
+    words |> str_escape() |> str_replace_all(fixed(" "), sep) |> str_c(collapse = "|")
+  }
+  x <- x |> mutate(words = map(Keywords, alternatives), fragments = map(Context, alternatives))
+  bad <- lengths(x$words) == 0 | (x$Context != "" & lengths(x$fragments) == 0)
+  stopif(any(bad), tab, ": check missing Keywords or empty Context items for ", toString(x$ID[bad]))
+  x |>
+    transmute(
+      code = ID,
+      name = Mention,
+      owner = Owner,
+      ticker = Ticker,
+      # Skip a full-text comparison only if all aliases require the same first word.
+      prefilter = map_chr(words, function(terms) {
+        first <- unique(word(terms, 1))
+        if (length(first) == 1L) first else ""
+      }),
+      expr = map2_chr(words, joined, compile),
+      context = map_chr(fragments, ~ str_c(str_escape(.x), collapse = "|"))
+    )
 }
+
+# Snapshots contain flags only. Look up text by application ID so editing
+# a rule preserves the original awards, notice dates and dollar amounts.
+update_mentions <- function(seed, rules) {
+  old <- seed$mention_rules
+  if (identical(rules, old)) {
+    return(seed)
+  }
+  idx <- match(rules$code, old$code)
+  changed <- anyNA(idx) || any(rules$expr != old$expr[idx] | rules$context != old$context[idx])
+  if (changed) {
+    message(
+      "Updating NIH mentions from grant titles and abstracts. Other sources remain unchanged."
+    )
+    eligible <- which(seed$nih$reason == "In scope")
+    batches <- split(eligible, ceiling(seq_along(eligible) / 500L))
+    tags <- map(seq_along(batches), function(i) {
+      if (i %% 10L == 1L || i == length(batches)) {
+        message("NIH text ", i, " / ", length(batches))
+      }
+      rows <- batches[[i]]
+      text <- grant_abstracts(seed$nih$appl_id[rows], seed$asof)
+      grant_screen(seed$nih$title[rows], text, rules)
+    }) |>
+      list_rbind()
+    seed$nih$mention_ids[eligible] <- tags$mention_ids
+    seed$nih$abstract_available[eligible] <- tags$abstract_available
+    if (any(!tags$abstract_available)) {
+      message(
+        "NIH title-only matches checked for ",
+        sum(!tags$abstract_available),
+        " applications without abstracts. See abstract_available."
+      )
+    }
+  }
+  # Labels, owners and paused entries can be applied directly to existing IDs.
+  seed$mention_rules <- rules
+  seed
+}
+
+grant_abstracts <- function(ids, vintage) {
+  key <- paste("nih-text", vintage, digest::digest(ids, algo = "sha256"), sep = "/")
+  cache_eval(key, function() {
+    body <- list(
+      criteria = list(appl_ids = as.list(as.integer(ids))),
+      include_fields = c("ApplId", "AbstractText"),
+      offset = 0L,
+      limit = 500L,
+      sort_field = "appl_id",
+      sort_order = "asc"
+    )
+    response <- decode(get_bytes(nih_url, post = body, spacing = 1.15))
+    x <- response$results
+    # Archived applications may disappear from RePORTER. Keep the title and
+    # flag missing abstracts. validate_records checks coverage by fiscal year.
+    if (isTRUE(response$meta$total == 0) && length(ids) == 1L) {
+      return(NA_character_)
+    }
+    stopif(
+      is.null(response$meta$total) ||
+        !is.data.frame(x) ||
+        nrow(x) != response$meta$total ||
+        !all(c("appl_id", "abstract_text") %in% names(x)) ||
+        anyDuplicated(x$appl_id) > 0 ||
+        !all(as.character(x$appl_id) %in% ids),
+      "Unexpected NIH response. Check application IDs and result counts."
+    )
+    as.character(x$abstract_text[match(ids, x$appl_id)])
+  })
+}
+
 # Match whole tokens, with line breaks normalised. A separator prevents a phrase
 # from being joined across the boundary between title and abstract.
-grant_screen <- function(title, abstract, rules = grant_dictionary()) {
+grant_screen <- function(title, abstract, rules) {
   stopif(length(title) != length(abstract), "Check NIH abstract join.")
   a <- as.character(abstract)
   ok <- !is.na(a) &
@@ -544,7 +667,11 @@ grant_screen <- function(title, abstract, rules = grant_dictionary()) {
   txt <- stringi::stri_replace_all_regex(txt, "\\s+", " ")
   out <- rep("", length(txt))
   for (i in seq_len(nrow(rules))) {
-    picks <- which(stringi::stri_detect_fixed(txt, rules$prefilter[i]))
+    picks <- if (nzchar(rules$prefilter[i])) {
+      which(stringi::stri_detect_fixed(txt, rules$prefilter[i]))
+    } else {
+      seq_along(txt)
+    }
     if (!length(picks)) {
       next
     }
@@ -552,10 +679,10 @@ grant_screen <- function(title, abstract, rules = grant_dictionary()) {
       paste0("(?<![a-z0-9])(?:", rules$expr[i], ")(?![a-z0-9])"),
       txt[picks],
       perl = TRUE,
-      useBytes = TRUE
+      useBytes = FALSE
     )]
     if (nzchar(rules$context[i])) {
-      picks <- picks[grepl(rules$context[i], txt[picks], perl = TRUE, useBytes = TRUE)]
+      picks <- picks[grepl(rules$context[i], txt[picks], perl = TRUE)]
     }
     if (length(picks)) {
       out[picks] <- paste0(out[picks], ifelse(nzchar(out[picks]), "|", ""), rules$code[i])
@@ -564,12 +691,12 @@ grant_screen <- function(title, abstract, rules = grant_dictionary()) {
   tibble(mention_ids = out, abstract_available = ok)
 }
 
-grant_labels <- function(codes, rules = grant_dictionary(), vendors = FALSE) {
+grant_labels <- function(codes, rules, vendors = FALSE) {
   u <- unique(codes)
   labels <- vapply(
     strsplit(u, "|", fixed = TRUE),
-    function(c) {
-      i <- match(c, rules$code)
+    function(hits) {
+      i <- which(rules$code %in% hits)
       if (vendors) {
         return(join_txt(rules$owner[i]))
       }
@@ -613,7 +740,7 @@ nih_fields <- c(
   "OpportunityNumber",
   "CovidResponse"
 )
-nih_part <- function(start, end, rev, offset = 0L) {
+nih_part <- function(start, end, rev, rules, offset = 0L) {
   crit <- list(
     award_notice_date = list(from_date = as.character(start), to_date = as.character(end)),
     agencies = list("NIH"),
@@ -696,7 +823,7 @@ nih_part <- function(start, end, rev, offset = 0L) {
     covid = as.character(col("covid_response"))
   )
   require_cols(x, "abstract_text", "RePORTER grant text")
-  out <- bind_cols(out, grant_screen(out$title, x$abstract_text))
+  out <- bind_cols(out, grant_screen(out$title, x$abstract_text, rules))
   stopif(
     anyNA(out$notice) || any(out$notice < as.character(start) | out$notice > as.character(end)),
     "NIH ignored date filter"
@@ -704,20 +831,20 @@ nih_part <- function(start, end, rev, offset = 0L) {
   list(total = j$meta$total, rows = out, limit = j$meta$limit)
 }
 
-nih_window <- function(a, b, rev) {
-  x <- nih_part(a, b, rev)
+nih_window <- function(a, b, rev, rules) {
+  x <- nih_part(a, b, rev, rules)
   if (!x$total) {
     return(tibble())
   }
   if (x$total > 14500L) {
     stopif(a == b, "NIH API daily cap reached, switch to ExPORTER")
     mid <- a + floor(as.numeric(b - a) / 2)
-    data <- bind_rows(nih_window(a, mid, rev), nih_window(mid + 1, b, rev))
+    data <- bind_rows(nih_window(a, mid, rev, rules), nih_window(mid + 1, b, rev, rules))
   } else {
     data <- x$rows
     if (x$total > x$limit) {
       more <- map(seq(x$limit, x$total - 1L, by = x$limit), function(off) {
-        part <- nih_part(a, b, rev, off)
+        part <- nih_part(a, b, rev, rules, off)
         stopif(
           part$total != x$total,
           "NIH vintage changed within page set. Rerun in a fresh cache."
@@ -732,17 +859,18 @@ nih_window <- function(a, b, rev) {
   data
 }
 
-pull_nih <- function(months, asof, freeze_before) {
+pull_nih <- function(months, asof, freeze_before, rules) {
+  key <- digest::digest(select(rules, code, expr, context), algo = "sha256")
   x <- map(rev(months), function(m) {
     r <- revkey(m, asof, freeze_before)
     data <- cache_eval(
       paste(
-        paste0("projects-", substr(digest::digest(grant_dictionary()), 1, 10)),
+        paste0("projects-", substr(key, 1, 16)),
         r,
         m,
         sep = "/"
       ),
-      function() nih_window(first_day(m), last_day(m), r)
+      function() nih_window(first_day(m), last_day(m), r, rules)
     )
     message("NIH ", m, "    ", nrow(data), " award notices")
     data
