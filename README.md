@@ -2,7 +2,10 @@
 
 **One RStudio run produces one Excel workbook with seven filterable tables.** The November 2026 example includes 69 forward budget comparisons across 15 EU countries.
 
-[Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the inputs workbook](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/inputs/Monitor_inputs.xlsx) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
+
+## Test the connection first
+
+This copy starts with the authenticated work proxy and the Treasury-only check enabled. Open Monitor.Rproj from a separate folder. Source run_monitor.R and follow the prompts. Once the check passes, change check_treasury_only to FALSE for the normal workbook. To keep your own inputs, copy your existing Monitor_inputs.xlsx into the inputs folder before exporting.
 
 ## Run it
 
@@ -10,20 +13,18 @@
 2. Open **[run_monitor.R](run_monitor.R)**. Set `report_month` to a completed month such as `"2026-11"`. Use `"latest"` to select the previous calendar month automatically.
 3. Close the generated workbook if it is open, then click **Source**. Missing packages install from CRAN. The file is **`output/Current/Monitor_Data.xlsx`**. The same seven tables are available as `monitor` in RStudio.
 
-| Setting | Default | What it does |
+| Setting | Initial setting | What it does |
 |---|---|---|
 | `report_month` | `"2026-11"` | Uses a saved month when available. New months trigger a live pull. Wait for Treasury to publish that month's statement. |
 | `months_to_export` | `NULL` | Keeps 38 US months and 48 European grant months. Set to 12 or 24 for a shorter workbook. The full EU funding history stays available. |
 | `refresh` | `FALSE` | Set to `TRUE` to repull the regular data and its history. It leaves the annual budget switch unchanged. |
 | `run_forward_budgets` | `FALSE` | Monthly runs keep saved forward figures in **EU funding** and skip annual downloads. Set to `TRUE` once during budget season, run the script, then switch back to `FALSE`. |
-| `use_work_proxy` | `FALSE` | Set to `TRUE` for an authenticated work proxy. RStudio prompts on the first download of each run. |
-| `check_treasury_only` | `FALSE` | Set to `TRUE` to test the live Treasury query once. The check skips the cache, all other sources and the Excel export. |
+| `use_work_proxy` | `TRUE` | Set to `TRUE` for an authenticated work proxy. RStudio prompts on the first download of each run. |
+| `check_treasury_only` | `TRUE` | Set to `TRUE` to test the live Treasury query once. The check skips the cache, all other sources and the Excel export. |
 
 For repeat use, keep your charts in a separate Excel file. Choose **Data → Get Data → From File → From Excel Workbook**, select the generated file and import the tables you need. Click **Refresh All** after each R run. The script replaces the generated workbook, including any manual edits inside it.
 
 ## Check a work connection
-
-[Download the Treasury connection test](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/treasury-check.zip) with both switches already enabled. Extract it to a separate folder, open **Monitor.Rproj** and source **run_monitor.R**. This check leaves your existing workbook untouched.
 
 1. Set `use_work_proxy <- TRUE` and `check_treasury_only <- TRUE` in **run_monitor.R**. Click **Source**. The monitor uses `httr2` for its downloads. Remove any separate `httr::set_config()` block.
 2. Enter your approved proxy address with its port (for example, `http://proxy.example.org:8080`), then your username and password when prompted. The prompts require RStudio and `rstudioapi`. Package installation still uses R's configured network access.

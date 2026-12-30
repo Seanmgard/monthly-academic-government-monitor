@@ -5,8 +5,8 @@ report_month <- "2026-11"   # YYYY-MM or "latest" for the last closed month
 months_to_export <- NULL    # NULL keeps all history. Use 12, 24, etc. to shorten it.
 refresh <- FALSE            # TRUE refreshes the regular data and its history.
 run_forward_budgets <- FALSE # TRUE checks annual budgets. FALSE reuses saved figures.
-use_work_proxy <- FALSE     # TRUE prompts in RStudio on the first download.
-check_treasury_only <- FALSE # TRUE tests one live Treasury query without writing any files.
+use_work_proxy <- TRUE     # TRUE prompts in RStudio on the first download.
+check_treasury_only <- TRUE # TRUE tests one live Treasury query without writing any files.
 
 # Setup --------------------------------------------------------------------
 if (getRversion() < "4.2.3") {
