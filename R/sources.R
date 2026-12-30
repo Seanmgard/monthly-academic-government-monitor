@@ -271,7 +271,7 @@ validate_records <- function(s) {
 # Editable search and classification inputs --------------------------------
 
 # All input tables have headers on row 4. Read IDs as text even when they
-# contain only digits. Preserve spaces in the frozen French registry.
+# contain only digits.
 input_sheet <- function(sheet, folder = "inputs") {
   readxl::read_xlsx(
     file.path(folder, "Monitor_inputs.xlsx"),
@@ -297,8 +297,7 @@ get_inputs <- function(folder = "inputs") {
     "Platforms",
     "Academic cohort",
     "EU27 institutions",
-    "National programmes",
-    "FR registry"
+    "National programmes"
   )
   missing <- setdiff(expected, readxl::excel_sheets(f))
   stopif(

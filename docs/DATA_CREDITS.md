@@ -4,15 +4,9 @@ The November 2026 sample is stored in `snapshot/2026-11/source_tables.rds` and `
 
 **National budgets.** [Forward Budgets](../inputs/Monitor_inputs.xlsx) lists the official fiscal documents and the comparison used for each series. The source register gives the sample editions. The workbook retains the publisher and URLs for each extracted pair. The monitor converts amounts to whole local currency units and computes changes. The German committee revision and original bill share one comparison budget. The French proposal rows come from the operator subsidy annex credited below.
 
-The [source register](sources.csv) identifies each series, its public source and the filters used in the November sample. The monitor team selected recipients, converted units, applied comparison windows, linked registries and calculated changes. None of the source organisations endorses these calculations.
+The [source register](sources.csv) identifies each series, its public source and the filters used in the November sample. The monitor team selected recipients, converted units, applied comparison windows and calculated changes. None of the source organisations endorses these calculations.
 
-## France
-
-**Agence nationale de la recherche (ANR)** · [ANR_01, project and partner details](https://www.data.gouv.fr/datasets/anr-01-projets-anr-dos-et-dgds-detail-des-projets-et-des-partenaires) · DGDS files dated 2 December 2026. The database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The ANR-derived data in this package are offered under the same ODbL 1.0 terms.
-
-The ANR-derived data appear in the European grants and EU funding tables. The snapshot includes the French project and partner records in `health`. See [R/europe.R](../R/europe.R), [R/excel.R](../R/excel.R) and the [FR registry tab](../inputs/Monitor_inputs.xlsx) to reproduce the changes. Keep the ANR attribution, licence link and access to the adapted data or reproducible changes with public use. This notice concerns the ANR-derived database. Other sources retain their own terms.
-
-**Ministère chargé de l’Enseignement supérieur et de la Recherche** · [RNSR, active public research units](https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-structures-recherche-publiques-actives/information/) · 16 December 2026 release, selected institutional fields. **Direction du Budget** · [Operator subsidy annex](https://data.economie.gouv.fr/explore/dataset/plf-2027-pap-operateurs-subventions-lfi-n-1-et-plf-n/information/) and action detail dated 9 November 2026, initial-budget tables dated 24 November 2026. Both sources use the [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf).
+**Direction du Budget** · [Operator subsidy annex](https://data.economie.gouv.fr/explore/dataset/plf-2027-pap-operateurs-subventions-lfi-n-1-et-plf-n/information/) dated 9 November 2026. The annual budget table compares proposed payment credits with the preceding initial law under the [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf).
 
 ## Germany
 
@@ -38,4 +32,4 @@ Keep publisher names, release years and the distinction between reported and cal
 
 The source files cover the U.S. Treasury Monthly Treasury Statement, NIH RePORTER, PubMed via NCBI E-utilities, NSF Award Search and USAspending. The [source register](sources.csv) gives their source links. Keep the paper links with the study summaries. Article titles and other original material can have separate rights. The snapshot and exports do not include article abstracts or full text. Keep the working cache private. See the [NCBI policies and copyright notice](https://www.ncbi.nlm.nih.gov/home/about/policies/).
 
-These release dates apply to the supplied November sample. Later pulls can include revised records.
+These release dates apply to the supplied November sample. Later pulls can include revised records. For earlier publications in `releases/2026-11/`, retain the [archived source credits and licensing terms](https://github.com/Seanmgard/monthly-academic-government-monitor/blob/e7cb0727f7d9973d81b26f0a73a7a7470660362e/docs/DATA_CREDITS.md).

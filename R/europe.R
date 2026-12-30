@@ -1,6 +1,6 @@
 # European funding collection ----------------------------------------------
 
-# The two Excel sheets combine four grant feeds and the EU27 funding series.
+# The two Excel sheets combine three grant feeds and the EU27 funding series.
 # Grants use a two-month reporting lag. Budgets retain each publisher's calendar.
 collect_europe <- function(end, asof) {
   states <- states_pull(asof)
@@ -71,14 +71,9 @@ national_totals <- function(s, dictionary) {
       },
       .groups = "drop"
     )
-  domestic <- bind_rows(
-    s$health$de_grants |>
-      filter(reason == "In scope") |>
-      transmute(country = "DE", series = "DE_FK", month, eur),
-    s$health$fr_grants |>
-      filter(reason == "In scope") |>
-      transmute(country = "FR", series = "FR_ANR", month, eur)
-  ) |>
+  domestic <- s$health$de_grants |>
+    filter(reason == "In scope") |>
+    transmute(country = "DE", series = "DE_FK", month, eur) |>
     inner_join(windows, by = "month", relationship = "many-to-one") |>
     group_by(country, series, period = year_ended) |>
     summarise(currency = "EUR", records = n(), reported = n(), value = sum(eur), .groups = "drop")
@@ -817,7 +812,7 @@ eu_cohort <- function(inputs = "inputs") {
   z
 }
 
-# Germany and France -------------------------------------------------------
+# German federal grants and EU health budgets -------------------------------------------------------
 
 # Public domestic health-research series. Currency in raw fact tables is EUR.
 # No income, operating grant, investment, award or appropriation is added across feeds.
@@ -825,15 +820,6 @@ de_table_url <- "https://www.datenportal.bmftr.bund.de/portal/de/Tabelle-1.2.2.c
 de_site <- "https://www.datenportal.bmftr.bund.de/portal/de/Tabelle-1.2.2.html"
 foe_site <- "https://foerderportal.bund.de/foekat/jsp/StartAction.do?actionMode=list"
 foe_url <- "https://foerderportal.bund.de/foekat/jsp/SucheAction.do"
-plf_root <- "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets"
-anr_url <- "https://www.data.gouv.fr/api/1/datasets/60ca2086030c7b7e52e2c02e/"
-anr_site <- "https://www.data.gouv.fr/datasets/anr-01-projets-anr-dos-et-dgds-detail-des-projets-et-des-partenaires"
-fr_registry_url <- paste0(
-  "https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/",
-  "fr-esr-structures-recherche-publiques-actives/exports/csv?select=numero_national_de_structure,libelle,",
-  "sigles_des_tutelles,uai_des_tutelles,siret_des_tutelles,annee_de_creation,code_de_niveau_de_structure,",
-  "code_domaine_scientifique,domaine_scientifique"
-)
 gb_url <- "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gba_nabsfin07"
 gb_query <- list(
   lang = "en",
@@ -1136,421 +1122,7 @@ foe_pull <- function(asof, months) {
 }
 
 
-# France | Operator budgets, research registry and ANR grants --------------
-
-# France's Direction du Budget publishes LFI (initial law) and PLF (original bill)
-# side by side. Use CP only. A proposal is never relabelled as a subsequent law.
-plf_pull <- function(asof) {
-  prefix <- paste0("national/", asof, "/plf/")
-  cat <- decode(
-    fetch(
-      paste0(prefix, "register"),
-      plf_root,
-      list(where = 'search("opérateurs") and search("subventions")', limit = 100)
-    ),
-    FALSE
-  )
-  stopif(cat$total_count != length(cat$results), "French budget catalogue response incomplete")
-  ids <- map_chr(cat$results, "dataset_id")
-  candidates <- grep(
-    "^plf-[0-9]{4}-pap-operateurs-subventions-lfi-n-1-et-plf-n$",
-    ids,
-    value = TRUE
-  )
-  stopif(!length(candidates), "No operator subsidy table in the French budget catalogue.")
-  id <- sort(candidates, decreasing = TRUE)[1]
-  year <- as.integer(substr(id, 5, 8))
-  stopif(year > as.integer(substr(asof, 1, 4)) + 1L, "Unexpected French draft vintage")
-  series <- c(
-    subsidy = id,
-    detail = paste0("plf-", year, "-pap-operateurs-details-des-subventions-par-operateur"),
-    capex = paste0("plf-", year, "-operateurs-budgets-initiaux-situation-patrimoniale"),
-    payment = paste0("plf-", year, "-operateurs-budgets-initiaux-depenses-recettes")
-  )
-  files <- imap(series, function(code, key) {
-    endpoint <- paste0(plf_root, "/", code)
-    info <- decode(fetch(paste0(prefix, code, "/metadata"), endpoint), FALSE)
-    fields <- info$metas$default
-    stopif(
-      !identical(info$dataset_id, code) || substr(fields$modified, 1, 10) > asof,
-      "Check French budget vintage"
-    )
-    buf <- fetch(paste0(prefix, code, "/csv"), paste0(endpoint, "/exports/csv"))
-    tab <- strict_csv(buf)
-    stopif(!nrow(tab) || nrow(tab) != fields$records_count, "Incomplete PLF export ", key)
-    list(
-      tab = tab,
-      record = tibble(
-        dataset = key,
-        year = year,
-        updated = substr(fields$modified, 1, 10),
-        url = paste0(endpoint, "/exports/csv"),
-        count = nrow(tab),
-        sha256 = hsh_raw(buf)
-      )
-    )
-  })
-  idmap <- tibble(
-    id = c("Inserm", "INCa", "ANR", "CNRS"),
-    siren = c("180036048", "187512777", "130002504", "180089013")
-  )
-  filter_plf <- function(tab) {
-    require_cols(tab, c("programme", "operateur"))
-    tab |>
-      mutate(
-        id = c(INSERM = "Inserm", INCA = "INCa", ANR = "ANR", CNRS = "CNRS")[toupper(word(
-          operateur,
-          1
-        ))]
-      ) |>
-      filter(!is.na(id), programme == "172" | (programme == "204" & id == "INCa"))
-  }
-  sel <- filter_plf(files$subsidy$tab)
-  check_unique(sel, c("programme", "id"))
-  stopif(nrow(sel) != 5 || !all(idmap$id %in% sel$id), "Unexpected French operator/programme lines")
-  details <- filter_plf(files$detail$tab) |>
-    group_by(programme, id) |>
-    summarise(
-      scsp = sum(num_strict(cp_scsp_32_ventiles_vers_les_operateurs, "SCSP details"), na.rm = TRUE),
-      t6 = sum(
-        num_strict(cp_transferts_t6_ventiles_vers_les_operateurs, "Transfer details"),
-        na.rm = TRUE
-      ),
-      .groups = "drop"
-    )
-  lines <- map_dfr(c("scsp_32", "transferts_t6"), function(channel) {
-    a <- num_strict(sel[[paste0("lfi_n_1_cp_", channel)]], "LFI")
-    b <- num_strict(sel[[paste0("plf_n_cp_", channel)]], "PLF")
-    stopif(
-      length(a) != 5 || length(b) != 5 || anyNA(c(a, b)) || any(c(a, b) < 0),
-      "French CP credits missing or negative"
-    )
-    sel |>
-      transmute(
-        id,
-        operator = operateur,
-        programme,
-        category = if (channel == "scsp_32") "Operating subsidy" else "Transfer",
-        lfi_year = year - 1L,
-        lfi_eur = a,
-        plf_year = year,
-        plf_eur = b
-      ) |>
-      left_join(details, by = c("programme", "id"), relationship = "one-to-one") |>
-      mutate(detail_eur = if (channel == "scsp_32") scsp else t6) |>
-      select(-scsp, -t6)
-  })
-  stopif(
-    anyNA(lines$detail_eur) || any(abs(lines$detail_eur - lines$plf_eur) > .01),
-    "PLF action-level detail does not reconcile."
-  )
-  cleaned <- function(t) {
-    require_cols(t, "siren_si_un_seul_operateur")
-    t |>
-      mutate(siren = sub("[.]0+$", "", siren_si_un_seul_operateur)) |>
-      inner_join(idmap, by = "siren", relationship = "one-to-one")
-  }
-  investment <- paste0("sp_emplois_investissements_bi_", year - 1L)
-  init <- cleaned(files$capex$tab) |>
-    transmute(
-      id,
-      siren,
-      year = year - 1L,
-      investment_eur = num_strict(.data[[investment]], "Investment")
-    ) |>
-    arrange(match(id, idmap$id))
-  plan <- cleaned(files$payment$tab) |> filter(id == "Inserm")
-  number <- function(key) num_strict(plan[[paste0("ep_depenses_", key)]], "EPST spending")
-  k <- paste0("bi_", year - 1L, "_")
-  cp <- paste0("cp_", k)
-  amounts <- c(
-    number(paste0(k, "personnel")),
-    number(paste0(cp, "fonctionnement_et_investissement_non_programme")),
-    number(paste0(cp, "investissement_programme_et_autres_operations_en_capital")),
-    number(paste0(cp, "total_depenses"))
-  )
-  stopif(
-    nrow(init) != 4 ||
-      anyNA(init) ||
-      nrow(plan) != 1 ||
-      length(amounts) != 4 ||
-      anyNA(amounts) ||
-      abs(sum(amounts[1:3]) - amounts[4]) > .01,
-    "The French operator budgets do not reconcile."
-  )
-  payment <- tibble(
-    id = "Inserm",
-    year = year - 1L,
-    category = c(
-      "Staff",
-      "Operations and unprogrammed investment",
-      "Planned investment and other capital operations",
-      "Total planned payment credits"
-    ),
-    eur = amounts
-  )
-  list(
-    lines = arrange(lines, match(id, idmap$id), desc(programme), category),
-    initial = init,
-    payment = payment,
-    files = map_dfr(files, "record"),
-    site = paste0("https://data.economie.gouv.fr/explore/dataset/", id, "/information/")
-  )
-}
-
-# Hash the registry values in ID order so sorting the tab or editing another
-# sheet leaves the fixed 16 December 2026 reference population unchanged.
-fr_registry_sha <- "2e12cf07d25e8744821906cfb2989731f140321055fc16eed6cdd8a8f507fa3b"
-fr_cohort <- function(inputs = "inputs") {
-  registry <- input_sheet("FR registry", inputs)
-  check_unique(registry, "numero_national_de_structure")
-  registry <- registry[order(registry$numero_national_de_structure, method = "radix"), ]
-  rows <- do.call(paste, c(as.list(registry), sep = "\t"))
-  fingerprint <- digest::digest(
-    enc2utf8(paste(rows, collapse = "\n")),
-    algo = "sha256",
-    serialize = FALSE
-  )
-  stopif(
-    !identical(fingerprint, fr_registry_sha),
-    "Restore the original FR registry tab for the fixed 16 December 2026 RNSR roster."
-  )
-  r <- registry |>
-    transmute(
-      rnsr = numero_national_de_structure,
-      unit = libelle,
-      created = as.integer(annee_de_creation),
-      sponsor = sigles_des_tutelles,
-      siret = siret_des_tutelles,
-      uai = uai_des_tutelles,
-      domains = code_domaine_scientifique,
-      medicine = str_detect(coalesce(domains, ""), "(^|,)5(,|$)"),
-      inserm = str_detect(coalesce(siret, ""), "(^|,)180036048[0-9]{5}(,|$)"),
-      multiple = map_lgl(
-        strsplit(coalesce(siret, ""), ",", fixed = TRUE),
-        ~ n_distinct(substr(.x[nchar(.x) == 14], 1, 9)) > 1L
-      ),
-      eligible = medicine & coalesce(created < 2024L, FALSE)
-    ) |>
-    arrange(rnsr)
-  check_unique(r, "rnsr")
-  stopif(
-    nrow(r) != 4760 ||
-      sum(r$eligible) != 1453 ||
-      sum(r$eligible & r$inserm) != 423 ||
-      any(r$inserm != str_detect(coalesce(r$uai, ""), "(^|,)0755364Y(,|$)")),
-    "French registry checksum or agency mapping changed"
-  )
-  r
-}
-
-# Download the *same* DGDS vintage for both files. Never infer a legal recipient
-# from the spelling of the partner. ANR sometimes reports a joint unit by name.
-anr_sources <- function(asof, cut) {
-  raw <- fetch(paste0("national/", asof, "/anr/metadata"), anr_url)
-  meta <- decode(raw, FALSE)
-  stopif(
-    !identical(meta$id, "60ca2086030c7b7e52e2c02e") || isTRUE(meta$archived),
-    "Unexpected ANR dataset"
-  )
-  items <- map_dfr(meta$resources, function(q) {
-    tibble(
-      url = q$url,
-      title = tolower(q$title),
-      size = as.numeric(scalar(q$filesize, NA_real_)),
-      checksum = scalar(q$checksum$value),
-      alg = scalar(q$checksum$type)
-    )
-  })
-  r <- str_match(
-    items$title,
-    "^anr-dgds-depuis-2010-projets-finances-([0-9]{8})-(projets|partenaires)[.]csv$"
-  )
-  tab <- items |>
-    mutate(released = as.character(as.Date(r[, 2], "%Y%m%d")), member = r[, 3]) |>
-    filter(!is.na(member))
-  stopif(
-    nrow(tab) != 2 ||
-      n_distinct(tab$member) != 2 ||
-      n_distinct(tab$released) != 1 ||
-      any(!str_detect(tab$url, "^https://static[.]data[.]gouv[.]fr/")) ||
-      anyNA(tab[c("released", "size")]),
-    "Expected one matched ANR CSV pair from data.gouv.fr."
-  )
-  rel <- as.Date(tab$released[1])
-  stopif(
-    rel > as.Date(asof) || rel <= last_day(cut) || rel < as.Date(asof) - 65,
-    "The ANR release is outside the allowed window."
-  )
-  tab
-}
-
-anr_member <- function(files, k, cols) {
-  r <- files[files$member == k, ]
-  cache_eval(
-    paste0(
-      "national/anr/",
-      digest::digest(r$url, serialize = FALSE, algo = "sha256"),
-      "_",
-      k,
-      "_v1"
-    ),
-    function() {
-      b <- get_bytes(r$url)
-      stopif(length(b) != r$size, "Partial ANR ", k, " file")
-      if (!is.na(r$checksum) && r$alg %in% c("sha1", "sha256", "md5")) {
-        stopif(
-          digest::digest(b, algo = r$alg, serialize = FALSE) != r$checksum,
-          "ANR resource checksum mismatch"
-        )
-      }
-      # Read just the reporting keys, dates and amounts, omitting abstracts and investigator fields.
-      f <- tempfile(fileext = ".csv")
-      on.exit(unlink(f), add = TRUE)
-      writeBin(b, f)
-      z <- strict_csv(f, cols)
-      list(table = z, sha = hsh_raw(b))
-    }
-  )
-}
-
-anr_tables <- function(project, partner, months, reg) {
-  p <- project |>
-    transmute(
-      project = Projet.Code_Decision,
-      call_year = as.integer(AAP.Edition),
-      start = as.character(as.Date(.data[["Projet.T0 scientifique"]], "%Y-%m-%d")),
-      month = ym(start),
-      project_eur = num_strict(Projet.Montant.AF.Aide_allouee.ANR, "ANR project")
-    )
-  a <- partner |>
-    transmute(
-      project = Projet.Code_Decision,
-      reference = Projet.Partenaire.Code_Decision,
-      applicant = Projet.Partenaire.Nom_organisme,
-      rnsr = Projet.Partenaire.Code_RNSR,
-      country = Projet.Partenaire.Adresse.Pays,
-      eur = num_strict(Projet.Partenaire.Aide_allouee.ANR, "ANR award"),
-      source = Projet.Partenaire.Financement.Source
-    )
-  check_unique(p, "project")
-  check_unique(a, "reference")
-  key_mismatch <- !startsWith(a$reference, paste0(a$project, "-"))
-  stopif(
-    any(key_mismatch & coalesce(a$eur, 0) > 0) || any(a$eur < 0, na.rm = TRUE),
-    "ANR partner key or amount invalid"
-  )
-  ps <- a |>
-    group_by(project) |>
-    summarise(
-      partners = n(),
-      reported_partners = sum(!is.na(eur)),
-      partners_eur = sum(eur, na.rm = TRUE),
-      .groups = "drop"
-    )
-  j <- full_join(p, ps, by = "project", relationship = "one-to-one")
-  stopif(
-    any(is.na(j$call_year) & j$partners_eur > 0, na.rm = TRUE) ||
-      any(is.na(j$month) & j$call_year >= as.integer(substr(months[1], 1, 4)), na.rm = TRUE),
-    "Positive unmatched ANR funding or missing recent T0 date"
-  )
-  recent <- j |>
-    filter(month %in% months) |>
-    mutate(
-      difference = partners_eur - project_eur,
-      flag = case_when(
-        is.na(project_eur) ~ "No ANR project amount",
-        abs(difference) > .01 ~ "Amounts differ",
-        TRUE ~ "Reconciled"
-      )
-    ) |>
-    arrange(start, project)
-  stopif(
-    anyNA(recent$partners) || !setequal(recent$month, months),
-    "Missing project references or periods in the ANR export."
-  )
-  # Keep every in-window partner for independent tie-outs. The partner amount always wins.
-  x <- a |>
-    inner_join(
-      select(recent, project, month, start, call_year, flag),
-      by = "project",
-      relationship = "many-to-one"
-    ) |>
-    left_join(
-      select(reg, rnsr, eligible, inserm),
-      by = "rnsr",
-      relationship = "many-to-one",
-      na_matches = "never"
-    ) |>
-    mutate(
-      reason = case_when(
-        is.na(country) | country != "France" ~ "Other or unknown location",
-        is.na(source) | source != "ANR" ~ "Not ANR funded",
-        is.na(eur) ~ "Unreported amount",
-        eur <= 0 ~ "No positive amount",
-        is.na(rnsr) ~ "No registry ID",
-        is.na(eligible) ~ "Outside frozen roster",
-        !eligible ~ "Outside fixed field or formation year",
-        TRUE ~ "In scope"
-      ),
-      url = paste0("https://anr.fr/Projet-", project)
-    ) |>
-    arrange(start, reference)
-  stopif(
-    any(x$reason == "Unreported amount"),
-    "A domestic ANR-funded row is missing its partner value."
-  )
-  audit <- tibble(
-    projects = nrow(p),
-    partners = nrow(a),
-    nonfunded_key_mismatches = sum(key_mismatch),
-    unmatched_projects = sum(is.na(j$call_year)),
-    unmatched_eur = sum(j$partners_eur[is.na(j$call_year)], na.rm = TRUE),
-    undated_projects = sum(is.na(p$start)),
-    undated_project_eur = sum(p$project_eur[is.na(p$start)], na.rm = TRUE),
-    window_projects = nrow(recent),
-    window_partners = nrow(x),
-    discrepant_projects = sum(recent$flag == "Amounts differ"),
-    discrepancy_eur = sum(recent$difference[recent$flag == "Amounts differ"]),
-    missing_project_eur = sum(is.na(recent$project_eur))
-  )
-  list(data = x, projects = recent, audit = audit)
-}
-
-anr_pull <- function(asof, months, registry) {
-  files <- anr_sources(asof, tail(months, 1))
-  p <- anr_member(
-    files,
-    "projets",
-    c(
-      "Projet.Code_Decision",
-      "AAP.Edition",
-      "Projet.T0 scientifique",
-      "Projet.Montant.AF.Aide_allouee.ANR"
-    )
-  )
-  a <- anr_member(
-    files,
-    "partenaires",
-    c(
-      "Projet.Code_Decision",
-      "Projet.Partenaire.Code_Decision",
-      "Projet.Partenaire.Nom_organisme",
-      "Projet.Partenaire.Code_RNSR",
-      "Projet.Partenaire.Adresse.Pays",
-      "Projet.Partenaire.Aide_allouee.ANR",
-      "Projet.Partenaire.Financement.Source"
-    )
-  )
-  y <- anr_tables(p$table, a$table, months, registry)
-  y$files <- files |> mutate(sha256 = if_else(member == "projets", p$sha, a$sha))
-  y
-}
-
-# Eurostat GBARD. Missing values stay missing. Budget objectives are intentionally
-# separate from medical sciences classified under the general advancement of knowledge.
-
-# Health budget data and source checks -------------------------------------
+# Eurostat government R&D budget allocations by objective -------------------
 
 gb_pull <- function(asof) {
   b <- fetch(paste0("national/", asof, "/gbard"), gb_url, gb_query)
@@ -1603,14 +1175,12 @@ gb_pull <- function(asof) {
   list(table = z, sha = hsh_raw(b), updated = unique(z$updated))
 }
 
-health_pull <- function(report, asof, inputs = "inputs") {
+health_pull <- function(report, asof) {
   cut <- europe_end(report)
   months <- months_to(cut, 48L)
   message("Refreshing domestic health grants and budget tables. Grant cutoff ", cut)
-  lookup <- fr_cohort(inputs)
   de <- de_budget(asof)
   grants <- foe_pull(asof, months)
-  anr <- anr_pull(asof, months, lookup)
   gb <- gb_pull(asof)
   sources <- bind_rows(
     tibble(
@@ -1627,21 +1197,6 @@ health_pull <- function(report, asof, inputs = "inputs") {
       count = grants$total,
       sha256 = grants$sha
     ),
-    anr$files |>
-      transmute(
-        dataset = paste("ANR", member),
-        updated = released,
-        url,
-        count = if_else(member == "projets", anr$audit$projects, anr$audit$partners),
-        sha256
-      ),
-    tibble(
-      dataset = "French registry",
-      updated = "2026-12-16",
-      url = fr_registry_url,
-      count = nrow(lookup),
-      sha256 = fr_registry_sha
-    ),
     tibble(
       dataset = "EU health budgets",
       updated = gb$updated,
@@ -1654,7 +1209,6 @@ health_pull <- function(report, asof, inputs = "inputs") {
       checked = asof,
       basis = case_when(
         dataset == "German health grants" ~ "Catalogue retrieval date",
-        dataset == "French registry" ~ "Fixed roster release",
         TRUE ~ "Source update or extraction date"
       )
     )
@@ -1669,10 +1223,6 @@ health_pull <- function(report, asof, inputs = "inputs") {
     checked = asof,
     de_budget = de$table,
     de_grants = grants$table,
-    fr_registry = lookup,
-    fr_grants = anr$data,
-    fr_projects = anr$projects,
-    fr_audit = anr$audit,
     gbard = gb$table,
     files = sources
   )
@@ -1694,6 +1244,7 @@ prepare_country_reader <- function() {
   }
 }
 
+# Eurostat headlines and federal grants already come from the shared collections.
 agency_codes <- setdiff(names(eu27), c("FR", "DE"))
 agency_read <- function(code, end, day, dictionary = programme_dictionary()) {
   if (code %in% c("BG", "IT", "LT") && !requireNamespace("pdftools", quietly = TRUE)) {
@@ -4392,6 +3943,33 @@ fb_germany <- function(feed, year, doc, report) {
 # Non-PDF sources. Finland separates supplementary budgets. The Netherlands
 # reports the original proposal (StandOWB) for each year in thousands of euros.
 fb_structured <- function(feed, year, path) {
+  if (feed == "FR") {
+    # Read payment credits from one annual government budget table.
+    agencies <- strict_csv(path) |>
+      mutate(agency = toupper(word(operateur, 1))) |>
+      filter(
+        (programme == "172" & agency %in% c("INSERM", "INCA", "ANR", "CNRS")) |
+          (programme == "204" & agency == "INCA")
+      )
+    check_unique(agencies, c("agency", "programme"))
+    stopif(nrow(agencies) != 5L, "Check agency and programme coverage.")
+    return(map_dfr(c("scsp_32", "transferts_t6"), function(line) {
+      item <- if (line == "scsp_32") "Operating subsidy" else "Transfer"
+      x <- agencies |>
+        transmute(
+          code = paste(agency, programme, toupper(line), sep = "_"),
+          measure = paste(agency, programme, item),
+          sector = item,
+          amount = num_strict(.data[[paste0("plf_n_cp_", line)]], "Proposed credits"),
+          prior_amount = num_strict(.data[[paste0("lfi_n_1_cp_", line)]], "Initial credits")
+        )
+      stopif(
+        any(!is.finite(x$amount) | x$amount < 0 | !is.finite(x$prior_amount) | x$prior_amount < 0),
+        "Missing or invalid payment credits."
+      )
+      x
+    }))
+  }
   if (feed == "IE") {
     html <- read_file(path)
     vector <- function(key) {
@@ -4843,6 +4421,11 @@ fb_discover <- function(feed, y, download) {
       part,
       ".csv"
     ),
+    FR = paste0(
+      "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/plf-",
+      y,
+      "-pap-operateurs-subventions-lfi-n-1-et-plf-n/exports/csv"
+    ),
     NL = find(
       "https://www.rijksfinancien.nl/open-data/Rijksbegrotingsstaten",
       paste0("Begrotingsstaten_[0-9]+-", y, ".csv$")
@@ -4871,6 +4454,7 @@ fb_discover <- function(feed, y, download) {
 fb_downloader <- function(end) {
   indexes <- tempfile(paste0("budget-index-", end, "-"))
   hosts <- c(
+    "data.economie.gouv.fr",
     "www.bundestag.de",
     "dserver.bundestag.de",
     "www.bmf.gv.at",
@@ -4935,7 +4519,17 @@ fb_reader <- function(download) {
     cache[[url]]
   }
   function(feed, year, url, second) {
-    if (feed %in% c("IE", "FI29", "FI33", "NL")) {
+    if (feed == "FR") {
+      # The fiscal year is part of the official dataset ID. Columns are relative to it.
+      stopif(
+        !str_detect(
+          url,
+          paste0("/plf-", year, "-pap-operateurs-subventions-lfi-n-1-et-plf-n/exports/csv$")
+        ),
+        "Check the publication year and dataset ID."
+      )
+    }
+    if (feed %in% c("IE", "FI29", "FI33", "NL", "FR")) {
       return(fb_structured(feed, year, download(url)))
     }
     if (feed == "PL") {
@@ -5052,59 +4646,37 @@ fb_saved <- function(end) {
   )
   saved <- readRDS(example)
   if (end < "2026-11") {
-    saved$data <- saved$data[0, ]
-    for (name in c("lines", "initial", "payment", "files")) {
-      saved$plf[[name]] <- saved$plf[[name]][0, ]
-    }
+    saved <- saved[0, ]
   }
   files <- list.files("cache/budgets", pattern = "^[0-9]{4}-[0-9]{2}[.]rds$")
   for (file in sort(files[substr(files, 1, 7) <= end])) {
     batch <- readRDS(file.path("cache", "budgets", file))
-    # Earlier versions stored the non-French rows as a single data frame.
-    if (is.data.frame(batch)) {
-      batch <- list(data = batch)
+    # Older cached editions wrapped the data frame in a list.
+    if (!is.data.frame(batch)) {
+      batch <- batch$data
     }
-    saved$data <- bind_rows(batch$data, anti_join(saved$data, batch$data, by = "key"))
-    if (!is.null(batch$plf)) saved$plf <- batch$plf
+    saved <- bind_rows(batch, anti_join(saved, batch, by = "key"))
   }
   saved
 }
 
 forward_budgets <- function(end, run = FALSE) {
-  config <- forward_inputs()
-  sources <- config |> filter(feed != "FR")
+  sources <- forward_inputs()
   sources$key <- fb_key(sources)
-  france <- "FR" %in% config$feed
   saved <- fb_saved(end)
-  data <- saved$data
-  if (run && nrow(config)) {
-    message("Checking ", nrow(config), " annual budget sources")
-    if (nrow(sources)) {
-      prepare_country_reader()
-      data <- fb_collect(sources, end)
-      # Show failures in this run. Keep each last successful pair for later use.
-      good <- filter(data, is.finite(amount))
-      saved$data <- bind_rows(good, anti_join(saved$data, good, by = "key"))
-    }
-    if (france) {
-      checked <- as.character(Sys.Date())
-      updated <- tryCatch(plf_pull(checked), error = function(e) {
-        warning("French budget check failed. Keeping saved edition. ", conditionMessage(e))
-        NULL
-      })
-      if (!is.null(updated)) {
-        saved$plf <- updated
-        saved$plf$checked <- checked
-      }
-    }
+  data <- saved
+  if (run && nrow(sources)) {
+    message("Checking ", nrow(sources), " annual budget sources")
+    prepare_country_reader()
+    data <- fb_collect(sources, end)
+    # Show failures in this run. Keep each last successful pair for later use.
+    good <- filter(data, is.finite(amount))
+    saved <- bind_rows(good, anti_join(saved, good, by = "key"))
     cache <- file.path("cache", "budgets", paste0(end, ".rds"))
     replace_file(cache, function(path) saveRDS(saved, path))
   } else {
     message("Skipping annual budget downloads. Using saved comparisons.")
     missing <- anti_join(sources, data, by = "key")$feed
-    if (france && !nrow(saved$plf$lines)) {
-      missing <- c(missing, "FR")
-    }
     if (length(missing)) {
       message(
         "No saved match for ",
@@ -5120,6 +4692,7 @@ forward_budgets <- function(end, run = FALSE) {
     DK = "Finansministeriet",
     EE = "Rahandusministeerium",
     FI = "Valtiovarainministeriö",
+    FR = "Direction du Budget",
     IE = "Where Your Money Goes",
     LT = "Finansų ministerija",
     LU = "Budget Luxembourg",
@@ -5130,35 +4703,31 @@ forward_budgets <- function(end, run = FALSE) {
     SE = "Regeringen",
     SI = "Ministrstvo za finance"
   )
-  rows <- tibble()
-  if (nrow(sources)) {
-    rows <- data |>
-      inner_join(
-        select(sources, key, country, basis, prior_basis),
-        by = "key",
-        relationship = "many-to-one"
-      ) |>
-      mutate(
-        series = paste("FB", str_remove(budget_feed, "B$"), code, sep = "_"),
-        source = unname(publishers[country]),
-        frequency = "Annual",
-        currency = recode(country, DK = "DKK", PL = "PLN", SE = "SEK", .default = "EUR"),
-        detail = code,
-        forward_budget = TRUE,
-        eligible = eligible & as.integer(period) >= yr,
-        flag = case_when(
-          as.integer(period) < yr &
-            is.finite(amount) ~ "Stale edition. Review FY and source links.",
-          as.integer(period) == yr &
-            flag == "" ~ "Next fiscal year unverified. Showing current year.",
-          TRUE ~ flag
-        ),
-        basis = if_else(code == "15_REV", "Committee revision", basis)
-      ) |>
-      # The second Austrian budget year may also become the main edition.
-      arrange(desc(eligible), budget_feed) |>
-      distinct(series, period, .keep_all = TRUE) |>
-      select(-key, -code)
-  }
-  list(rows = rows, fr = france, plf = saved$plf)
+  data |>
+    inner_join(
+      select(sources, key, country, basis, prior_basis),
+      by = "key",
+      relationship = "many-to-one"
+    ) |>
+    mutate(
+      series = paste("FB", str_remove(budget_feed, "B$"), code, sep = "_"),
+      source = unname(publishers[country]),
+      frequency = "Annual",
+      currency = recode(country, DK = "DKK", PL = "PLN", SE = "SEK", .default = "EUR"),
+      detail = code,
+      forward_budget = TRUE,
+      eligible = eligible & as.integer(period) >= yr,
+      flag = case_when(
+        as.integer(period) < yr &
+          is.finite(amount) ~ "Stale edition. Review FY and source links.",
+        as.integer(period) == yr &
+          flag == "" ~ "Next fiscal year unverified. Showing current year.",
+        TRUE ~ flag
+      ),
+      basis = if_else(code == "15_REV", "Committee revision", basis)
+    ) |>
+    # The second Austrian budget year may also become the main edition.
+    arrange(desc(eligible), budget_feed) |>
+    distinct(series, period, .keep_all = TRUE) |>
+    select(-key, -code)
 }

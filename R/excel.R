@@ -275,7 +275,7 @@ contract_table <- function(records) {
 
 europe_grant_table <- function(records, cohort) {
   # One row per reported funding event. EC amounts belong to the participant,
-  # ANR to an eligible partner, Germany to a funding reference and UKRI to a lead.
+  # German awards to a funding reference and UKRI awards to a lead.
   ec <- records$europe$eu |>
     filter(reason == "In scope") |>
     transmute(
@@ -336,27 +336,7 @@ europe_grant_table <- function(records, cohort) {
       reference_institute = de_entities$label[match(id, de_entities$id)],
       url
     )
-  fr <- records$health$fr_grants |>
-    filter(reason == "In scope") |>
-    transmute(
-      month,
-      source = "ANR",
-      country = "FR",
-      amount_eur = eur,
-      institution = applicant,
-      event_date = start,
-      basis = "ANR partner start",
-      project_id = project,
-      org_id = rnsr,
-      reference,
-      role = "Partner",
-      programme = "DGDS",
-      inserm_link = inserm,
-      status = flag,
-      funder = "ANR",
-      url
-    )
-  bind_rows(ec, uk, de, fr) |>
+  bind_rows(ec, uk, de) |>
     arrange(desc(event_date), source, country, project_id, org_id, reference) |>
     mutate(month = data_month(month), event_date = data_date(event_date)) |>
     select(
@@ -377,7 +357,6 @@ europe_grant_table <- function(records, cohort) {
       programme,
       funder,
       reference_institute,
-      inserm_link,
       status,
       url,
       eu_cohort
@@ -424,8 +403,13 @@ eu_funding_table <- function(records, grants, cohort) {
   dictionary <- programme_dictionary()
   national_status <- bind_rows(
     records$states$agencies$status,
-    tibble(country = c("DE", "FR"), checked = records$health$checked, loaded = TRUE, message = "")
+    tibble(country = "DE", checked = records$health$checked, loaded = TRUE, message = "")
   )
+  # A headline sourced from Eurostat flags the existing observation once.
+  eurostat <- dictionary |>
+    filter(source == "Eurostat") |>
+    select(country, series, detail = scope, national_headline = primary)
+  dictionary <- filter(dictionary, source != "Eurostat")
   national_history <- national_totals(records, dictionary)
   labels <- c(
     INST = "Institutional funding",
@@ -511,6 +495,7 @@ eu_funding_table <- function(records, grants, cohort) {
       prior_amount = amount
     )
   e <- e |>
+    left_join(eurostat, by = c("country", "series", "detail"), relationship = "many-to-one") |>
     left_join(
       prior_budgets,
       by = c("country", "series", "detail", "period"),
@@ -598,73 +583,9 @@ eu_funding_table <- function(records, grants, cohort) {
       eligible = is.finite(amount),
       updated
     )
-  # Reuse the operator subsidy rows. France publishes both years in one table.
-  plf <- records$forward$plf
-  report_year <- as.integer(substr(records$end, 1, 4))
-  fr <- map_dfr(c("lfi", "plf"), function(k) {
-    proposed <- k == "plf" && isTRUE(records$forward$fr)
-    plf$lines |>
-      transmute(
-        country = "FR",
-        period = as.character(.data[[paste0(k, "_year")]]),
-        source = "Direction du Budget",
-        series = paste("FR", id, programme, sep = "_"),
-        measure = operator,
-        amount = .data[[paste0(k, "_eur")]],
-        currency = "EUR",
-        frequency = "Annual",
-        basis = if (k == "lfi") "Initial law" else "Proposed budget",
-        detail = category,
-        forward_budget = proposed,
-        budget_feed = if (proposed) "FR" else NA_character_,
-        prior_basis = if (proposed) "Initial law" else NA_character_,
-        prior_amount = if (proposed) lfi_eur else NA_real_,
-        source_url = if (proposed) plf$site else NA_character_,
-        prior_url = source_url,
-        budget_checked = if (proposed) plf$checked else NA_character_,
-        flag = case_when(
-          proposed & plf_year < report_year ~ "Stale French proposal.",
-          proposed & plf_year > report_year + 1L ~ "Outside report horizon.",
-          proposed & plf_year == report_year ~ "Next fiscal year unverified. Showing current year.",
-          TRUE ~ NA_character_
-        ),
-        eligible = is.finite(amount) &
-          (!proposed | between(plf_year, report_year, report_year + 1L))
-      )
-  })
-  # These budget schedules are different views. Exclude the payment subtotal.
-  assets <- plf$initial |>
-    transmute(
-      country = "FR",
-      period = as.character(year),
-      source = "Direction du Budget",
-      series = paste0("FR_", id, "_BI"),
-      measure = id,
-      amount = investment_eur,
-      currency = "EUR",
-      frequency = "Annual",
-      basis = "Initial budget",
-      detail = "Planned investment",
-      eligible = is.finite(amount)
-    )
-  pay <- plf$payment |>
-    filter(category != "Total planned payment credits") |>
-    transmute(
-      country = "FR",
-      period = as.character(year),
-      source = "Direction du Budget",
-      series = paste0("FR_", id, "_CP"),
-      measure = id,
-      amount = eur,
-      currency = "EUR",
-      frequency = "Annual",
-      basis = "Planned payment credits",
-      detail = category,
-      eligible = is.finite(amount)
-    )
   institutions <- cohort_funding(grants, cohort, records$europe$cut) |>
     mutate(updated = records$europe$cordis$archive_date)
-  bind_rows(e, n, c, de, fr, assets, pay, institutions, records$forward$rows) |>
+  bind_rows(e, n, c, de, institutions, records$forward) |>
     mutate(
       country_name = unname(eu27[country]),
       updated = data_date(updated),
@@ -674,7 +595,7 @@ eu_funding_table <- function(records, grants, cohort) {
       increased = as.integer(amount > prior_amount),
       national_headline = coalesce(national_headline, FALSE),
       category = case_when(
-        forward_budget & country != "FR" ~ "Forward budget",
+        forward_budget ~ "Forward budget",
         series == "EU_HEALTH_347" ~ "Horizon Health cohort",
         series %in% dictionary$series ~ "National series",
         source == "Eurostat" ~ "Eurostat",
@@ -741,7 +662,6 @@ check_data_tables <- function(a, records) {
   p <- a[["EU funding"]]
   check_unique(filter(x, source == "CORDIS"), c("project_id", "org_id", "reference"))
   check_unique(filter(x, source %in% c("UKRI", "Foerderkatalog")), c("source", "project_id"))
-  check_unique(filter(x, source == "ANR"), "reference")
   stopif(
     any(is.na(x$amount_eur) == is.na(x$amount_gbp)) ||
       any((x$source == "UKRI") != is.finite(x$amount_gbp)),
@@ -841,8 +761,7 @@ check_data_tables <- function(a, records) {
   grants <- list(
     CORDIS = records$europe$eu,
     UKRI = records$europe$uk,
-    Foerderkatalog = records$health$de_grants,
-    ANR = records$health$fr_grants
+    Foerderkatalog = records$health$de_grants
   )
   iwalk(grants, function(raw, key) {
     eligible <- filter(raw, reason == "In scope")

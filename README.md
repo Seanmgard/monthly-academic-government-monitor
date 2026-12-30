@@ -1,6 +1,6 @@
 # Monthly Academic & Government Monitor
 
-**One RStudio run produces one Excel workbook with seven filterable tables.** The November 2026 example has 347,255 rows, including 69 forward budget comparisons across 15 EU countries.
+**One RStudio run produces one Excel workbook with seven filterable tables.** The November 2026 example includes 69 forward budget comparisons across 15 EU countries.
 
 [Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the inputs workbook](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/inputs/Monitor_inputs.xlsx) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
 
@@ -23,14 +23,13 @@ For repeat use, keep your charts in a separate Excel file. Choose **Data → Get
 
 [Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) is the only file required in `inputs/`. Use the **Guide** tab to navigate. Keep the tab names and row 4 headers intact. Save your changes before sourcing `run_monitor.R`.
 
-The four former CSV tables now live alongside **Searches**, **NIH grant mentions**, **Forward Budgets**, **Suppliers**, **Technology** and **Platforms**. The script ignores any older CSV copies. **Coverage** and **Reserve** remain reference tabs.
+The reference tables below sit alongside **Searches**, **NIH grant mentions**, **Forward Budgets**, **Suppliers**, **Technology** and **Platforms**. The script ignores any older CSV copies. **Coverage** and **Reserve** remain reference tabs.
 
 | Tab | Rows | Use |
 |---|---:|---|
 | Academic cohort | 50 | Matches NIH awards to institutions by organisation ID. `base_usd` records the FY2024 funding used to select the cohort. |
 | EU27 institutions | 347 | Identifies recurring Horizon Health recipients by participant ID. You can edit display names while retaining the fixed membership. |
 | National programmes | 38 | Maps domestic data series to their source, label, frequency and scope. Keep one primary series per country. New data feeds require matching R readers. |
-| FR registry | 4,760 | Classifies French research units for ANR grants. The 16 December 2026 roster is fixed. Sorting preserves the check on the underlying data. |
 
 The [source register](docs/sources.csv) is documentation. The workflow reads the workbook and uses the saved data in `snapshot/` or `cache/` when available.
 
@@ -56,7 +55,7 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 | Horizon Health cohort | EU funding · `tblEUFunding` · `series = EU_HEALTH_347` | Sum `amount` and `prior_amount`. Average `increased` and format as a percentage for the share of recipients with higher commitments. |
 | Government health R&D budgets | EU funding · `series = gba_nabsfin07`, `detail = NABS07`, `eligible = TRUE` | Use one common calendar year in `period`. Group by `country_name` and compare `amount` with `prior_amount`. Inspect `flag` for provisional or estimated figures. |
 | Forward national budgets | EU funding · `forward_budget = TRUE`, `eligible = TRUE` | Select a fiscal year and stage. Use `measure` and `detail` as row labels. Plot `prior_amount` and `amount` in one currency or compare individual `amount_yoy` values. Turn off grand totals. |
-| National vs. Horizon Health growth | EU funding · `tblEUFunding` · `eligible = TRUE` · series DE_FK, FR_ANR, ES_AES, AT_FWF | Group by `country` and `period`. Divide latest `amount` by the prior year's amount and subtract 1. Compare with Horizon Health growth for the same countries and year ends. |
+| National vs. Horizon Health growth | EU funding · `tblEUFunding` · `eligible = TRUE` · series DE_FK, ES_AES, AT_FWF | Group by `country` and `period`. Divide latest `amount` by the prior year's amount and subtract 1. Compare with Horizon Health growth for the same countries and year ends. |
 
 **Mentions and award detail**
 
@@ -76,6 +75,8 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 
 **Domestic coverage.** [Eurostat health R&D budgets](https://ec.europa.eu/eurostat/databrowser/view/gba_nabsfin07/default/table?lang=en) cover government allocations across recipients in each country. General university funding and other medical research can sit in separate objectives (`NABS123`, `NABS133`) with fewer reporting countries. For recorded government health R&D expenditure use `gov_10a_exp` and `detail = TE`. Its capital component is `P51G`. For more recent decisions, filter `category` to `National series` or `Institute budget` and check the [National programmes tab](inputs/Monitor_inputs.xlsx), currency and budget stage. A proposal can change before enactment.
 
+For comparisons across countries, filter `series = gba_nabsfin07` and `detail = NABS07`. The `national_headline` flag identifies the selected series for each country, which can measure allocations, awards or expenditure. France uses its existing Eurostat health allocation here. Start a new series if you previously charted French grant starts. Joining the two measures would give a misleading growth rate.
+
 These sources can overlap. Keep appropriations, signed grants and expenditure separate. Annual releases can lag national headlines. The workbook does not track every ministry proposal or the entire healthcare budget, which also funds care delivery, staff and reimbursement.
 
 ## Forward budgets
@@ -84,9 +85,9 @@ Open **Forward Budgets** in [Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). T
 
 1. **Monthly runs** use `run_forward_budgets <- FALSE`. The script reads the last successful figures for each enabled source through the selected report month. It starts with the November 2026 example and keeps subsequent checks in `cache/budgets/`. Keep this folder between runs. A new or changed source without a matching saved edition is skipped with a console message.
 2. **Annual update** — set `run_forward_budgets <- TRUE` in [run_monitor.R](run_monitor.R), leave `refresh <- FALSE` and click **Source**. This works even for a saved month. After the run, set the budget switch back to `FALSE`. The first check can take several minutes, especially for the German bill (about 276 MB). The script checks official release pages and reuses annual documents at unchanged URLs.
-3. In **EU funding**, filter **forward_budget = TRUE** to include French proposals under their existing category. Check **flag** before filtering **eligible = TRUE**. If a new release cannot be verified, the reader can retain a validated edition under its actual fiscal year with a warning. An unreadable pair has blank values. Stale editions are ineligible. **budget_checked** records the extraction date. Saved issues can include documents available after month-end.
+3. In **EU funding**, filter **forward_budget = TRUE** for the annual comparisons. Check **flag** before filtering **eligible = TRUE**. If a new release cannot be verified, the reader can retain a validated edition under its actual fiscal year with a warning. An unreadable pair has blank values. Stale editions are ineligible. **budget_checked** records the extraction date. Saved issues can include documents available after month-end.
 
-**Feed controls.** In the inputs workbook, **Enabled = No** removes a feed from the forward view. **Auto = Yes** searches for a newer edition during the annual run. To pin an edition, use **Auto = No** and update **FY**, **Source URL** and any **Second URL** together. Keep **Feed** and **Country** stable. France uses the PLF catalogue and retains its existing institute rows when disabled. Adding another source requires a reader in [R/europe.R](R/europe.R).
+**Feed controls.** In the inputs workbook, **Enabled = No** removes a feed from the forward view. **Auto = Yes** searches for a newer edition during the annual run. To pin an edition, use **Auto = No** and update **FY**, **Source URL** and any **Second URL** together. Keep **Feed** and **Country** stable. Adding another source requires a reader in [R/europe.R](R/europe.R).
 
 **Reading the change.** `period` is the fiscal year of `amount`. The previous year's `prior_amount` uses the benchmark in `prior_basis`. The two URL columns link to the underlying documents. Growth is blank for a zero base. Values use whole EUR, DKK, PLN or SEK. Compare like stages and scopes. Keep a ministry total separate from its research chapter, a capital line separate from its parent and a draft separate from its revision. Capital includes assets beyond lab equipment.
 
