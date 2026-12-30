@@ -42,14 +42,19 @@ add_year_end <- function(data, end) {
 
 build_tables <- function(records) {
   validate_records(records)
+  # Read the same fixed input on live and cached runs, including older snapshots.
+  cohort <- eu_cohort()
+  grants <- europe_grant_table(records, cohort) |>
+    add_year_end(records$europe$cut) |>
+    relocate(eu_cohort, .after = year_ended)
   tables <- list(
     PubMed = paper_table(records) |> add_year_end(records$end),
     NIH = nih_table(records) |> add_year_end(records$end),
     NSF = nsf_table(records),
     Contracts = contract_table(records),
     "US monthly" = monthly_inputs(records),
-    "European grants" = europe_grant_table(records) |> add_year_end(records$europe$cut),
-    "EU funding" = eu_funding_table(records)
+    "European grants" = grants,
+    "EU funding" = eu_funding_table(records, grants, cohort)
   )
   check_data_tables(tables, records)
   tables
@@ -268,7 +273,7 @@ contract_table <- function(records) {
 
 # European grants | one allocation or grant per row ------------------------
 
-europe_grant_table <- function(records) {
+europe_grant_table <- function(records, cohort) {
   # One row per reported funding event. EC amounts belong to the participant,
   # ANR to an eligible partner, Germany to a funding reference and UKRI to a lead.
   ec <- records$europe$eu |>
@@ -289,10 +294,8 @@ europe_grant_table <- function(records) {
       role,
       programme = "Horizon Europe",
       status = project_status,
-      reference_institute = records$states$roster$institution[match(
-        organisationID,
-        records$states$roster$organisationID
-      )],
+      eu_cohort = organisationID %in% cohort$organisationID,
+      reference_institute = cohort$institution[match(organisationID, cohort$organisationID)],
       url = paste0("https://cordis.europa.eu/project/id/", projectID)
     )
   uk <- records$europe$uk |>
@@ -376,14 +379,46 @@ europe_grant_table <- function(records) {
       reference_institute,
       inserm_link,
       status,
-      url
+      url,
+      eu_cohort
     )
 }
 
 
 # EU funding | distinct sources, units and reporting periods ---------------
 
-eu_funding_table <- function(records) {
+# Start with every member. A recipient with no signatures in either window
+# still belongs in the denominator. Never add zero-value rows to grant detail.
+cohort_funding <- function(grants, cohort, cut) {
+  latest <- first_day(cut)
+  prior <- first_day(shift(cut, -12L))
+  totals <- grants |>
+    filter(source == "CORDIS", horizon_health, eu_cohort, !is.na(year_ended)) |>
+    summarise(
+      amount = round(sum(amount_eur[year_ended == latest]), 2),
+      prior_amount = round(sum(amount_eur[year_ended == prior]), 2),
+      .by = org_id
+    )
+  cohort |>
+    left_join(totals, by = c("organisationID" = "org_id"), relationship = "one-to-one") |>
+    transmute(
+      country,
+      period = cut,
+      source = "CORDIS",
+      series = "EU_HEALTH_347",
+      measure = institution,
+      detail = organisationID,
+      sector = activityType,
+      amount = coalesce(amount, 0),
+      prior_amount = coalesce(prior_amount, 0),
+      currency = "EUR",
+      frequency = "Rolling year",
+      basis = "EC signature",
+      eligible = TRUE
+    )
+}
+
+eu_funding_table <- function(records, grants, cohort) {
   # Keep native periods and local currencies. Values belong to distinct series.
   # The 27 member states are individual rows. Area totals are intentionally excluded.
   dictionary <- programme_dictionary()
@@ -464,6 +499,23 @@ eu_funding_table <- function(records) {
     anyNA(e$measure) || anyNA(e$basis),
     "New Eurostat indicator. Assign its label before release."
   )
+  # Compare nominal national health R&D budgets only across consecutive years.
+  # A missing year must stay blank. Retain the original Eurostat flags.
+  prior_budgets <- e |>
+    filter(series == "gba_nabsfin07", detail == "NABS07", eligible) |>
+    transmute(
+      country,
+      series,
+      detail,
+      period = as.character(as.integer(period) + 1L),
+      prior_amount = amount
+    )
+  e <- e |>
+    left_join(
+      prior_budgets,
+      by = c("country", "series", "detail", "period"),
+      relationship = "many-to-one"
+    )
   n <- dictionary |>
     left_join(national_history, by = c("country", "series"), relationship = "one-to-many") |>
     left_join(national_status, by = "country", relationship = "many-to-one") |>
@@ -592,12 +644,17 @@ eu_funding_table <- function(records) {
       detail = category,
       eligible = is.finite(amount)
     )
-  bind_rows(e, n, c, de, fr, assets, pay) |>
+  institutions <- cohort_funding(grants, cohort, records$europe$cut) |>
+    mutate(updated = records$europe$cordis$archive_date)
+  bind_rows(e, n, c, de, fr, assets, pay, institutions) |>
     mutate(
       country_name = unname(eu27[country]),
       updated = data_date(updated),
+      amount_yoy = if_else(prior_amount > 0, amount / prior_amount - 1, NA_real_),
+      increased = as.integer(amount > prior_amount),
       national_headline = coalesce(national_headline, FALSE),
       category = case_when(
+        series == "EU_HEALTH_347" ~ "Horizon Health cohort",
         series %in% dictionary$series ~ "National series",
         source == "Eurostat" ~ "Eurostat",
         source == "DG REGIO" ~ "Cohesion",
@@ -623,7 +680,10 @@ eu_funding_table <- function(records) {
       records,
       reported,
       country_name,
-      updated
+      updated,
+      prior_amount,
+      amount_yoy,
+      increased
     ) |>
     arrange(country, desc(period), source, series, sector, detail)
 }
@@ -671,6 +731,29 @@ check_data_tables <- function(a, records) {
     anyDuplicated(p[c("country", "period", "source", "series", "sector", "detail", "basis")]) > 0,
     "Duplicate EU funding observation."
   )
+  # Reconcile the two completed years to raw allocations by signature month,
+  # independent of the Excel year labels and the user's visible month range.
+  members <- filter(p, series == "EU_HEALTH_347")
+  check_unique(members, "detail")
+  cut <- records$europe$cut
+  eligible_health <- records$europe$eu |>
+    filter(reason == "In scope", health, organisationID %in% members$detail)
+  check_year <- function(end, values) {
+    rows <- filter(eligible_health, month %in% months_to(end, 12L))
+    stopif(
+      any(!is.finite(values)) || abs(sum(rows$netEcContribution) - sum(values)) > 0.015,
+      "Cohort commitments do not match CORDIS for the year ending ",
+      end
+    )
+  }
+  stopif(
+    nrow(members) != 347L ||
+      anyNA(members$increased) ||
+      any(members$increased != (members$amount > members$prior_amount)),
+    "Check the fixed Horizon Health cohort denominator and growth flags."
+  )
+  check_year(cut, members$amount)
+  check_year(shift(cut, -12L), members$prior_amount)
   stopif(
     nrow(us) != 38L ||
       anyNA(us[c(
@@ -804,7 +887,7 @@ data_kind <- function(x, key) {
     if (key == "fy") {
       return("year")
     }
-    if (grepl("_usd$|_eur$|_gbp$|^amount$", key)) {
+    if (grepl("_usd$|_eur$|_gbp$|^(prior_)?amount$", key)) {
       return("money")
     }
     return("integer")

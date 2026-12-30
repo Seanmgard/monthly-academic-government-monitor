@@ -733,7 +733,7 @@ coh_parse <- function(b, a, meta, asof) {
   list(cohesion = d, control = control, updated = upd)
 }
 
-states_pull <- function(asof, inputs_dir = "inputs") {
+states_pull <- function(asof) {
   message("Checking all 27 member states against Eurostat and DG REGIO")
   read <- function(k, url) {
     fetch(
@@ -768,23 +768,50 @@ states_pull <- function(asof, inputs_dir = "inputs") {
     cohesion = q$cohesion,
     control = q$control,
     files = log,
-    asof = asof,
-    roster = state_roster(inputs_dir)
+    asof = asof
   )
 }
 
-state_roster <- function(inputs) {
-  file <- file.path(inputs, "EU27_institutions.csv")
-  z <- txt_csv(file)
-  require_cols(z, c("country", "organisationID", "institution", "source_name", "activityType"))
-  check_unique(z, "country")
+# Horizon Health | fixed institutional cohort -----------------------------
+
+# Reproduce the input from the November 2026 snapshot for audit only. Never
+# reselect institutions from a rolling window or a revised CORDIS download.
+derive_eu_cohort <- function(eu) {
+  baseline <- months_to("2024-09", 24L)
+  eu |>
+    filter(reason == "In scope", health, month %in% baseline, netEcContribution > 0) |>
+    summarise(
+      country = first(country),
+      institution = first(name),
+      activityType = first(activityType),
+      eur_to_sep_2023 = round(sum(netEcContribution[month <= "2023-09"]), 2),
+      eur_to_sep_2024 = round(sum(netEcContribution[month > "2023-09"]), 2),
+      .by = organisationID
+    ) |>
+    filter(eur_to_sep_2023 > 0, eur_to_sep_2024 > 0) |>
+    relocate(country) |>
+    arrange(country, organisationID)
+}
+
+eu_cohort <- function(inputs = "inputs") {
+  z <- txt_csv(file.path(inputs, "EU27_institutions.csv")) |>
+    mutate(across(c(eur_to_sep_2023, eur_to_sep_2024), as.numeric))
+  require_cols(z, c("country", "organisationID", "institution", "activityType"))
   check_unique(z, "organisationID")
+  # Allow sorting and display name edits without changing the denominator.
+  members <- paste(sort(z$organisationID, method = "radix"), collapse = ",")
+  frozen <- "6f45f34a315a6423bc72e46ec7e11e2218db0238e9bd001dd94b80f616b404b3"
   stopif(
-    !setequal(z$country, names(eu27)) ||
+    nrow(z) != 347L ||
+      n_distinct(z$country) != 25L ||
+      digest::digest(members, algo = "sha256", serialize = FALSE) != frozen ||
+      any(!z$country %in% names(eu27)) ||
       any(!str_detect(z$organisationID, "^[0-9]{9}$")) ||
       any(!z$activityType %in% c("REC", "HES")) ||
-      any(!nzchar(z$institution)),
-    "Review the EU27 health reference file"
+      any(!nzchar(z$institution)) ||
+      any(!is.finite(z$eur_to_sep_2023) | z$eur_to_sep_2023 <= 0) ||
+      any(!is.finite(z$eur_to_sep_2024) | z$eur_to_sep_2024 <= 0),
+    "Review inputs/EU27_institutions.csv. Expected 347 recurring Horizon Health recipients."
   )
   z
 }

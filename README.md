@@ -1,6 +1,6 @@
 # Monthly Academic & Government Monitor
 
-**One RStudio run produces one Excel workbook with seven filterable tables.** The first run uses the saved November 2026 records. The full example has 346,849 rows.
+**One RStudio run produces one Excel workbook with seven filterable tables.** The first run uses the saved November 2026 records. The full example has 347,196 rows.
 
 [Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
 
@@ -37,6 +37,8 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 |---|---|---|
 | S10 instrument funding | NIH · `tblNIH` · `activity = S10` | Group by `technology`, sum `award_usd`. |
 | Horizon Health | European grants · `tblEuropeanGrants` · `source = CORDIS`, `horizon_health = TRUE` | Group by `country`, sum `amount_eur`. Use the largest six countries in the latest year. |
+| Horizon Health cohort | EU funding · `tblEUFunding` · `series = EU_HEALTH_347` | Sum `amount` and `prior_amount`. Average `increased` and format as a percentage for the share of recipients with higher commitments. |
+| Government health R&D budgets | EU funding · `series = gba_nabsfin07`, `detail = NABS07`, `eligible = TRUE` | Use one common calendar year in `period`. Group by `country_name` and compare `amount` with `prior_amount`. Inspect `flag` for provisional or estimated figures. |
 | National vs. Horizon Health growth | EU funding · `tblEUFunding` · `eligible = TRUE` · series DE_FK, FR_ANR, ES_AES, AT_FWF | Group by `country` and `period`. Divide latest `amount` by the prior year's amount and subtract 1. Compare with Horizon Health growth for the same countries and year ends. |
 
 **Mentions and award detail**
@@ -44,6 +46,20 @@ Amounts are in whole currency units. Use the full workbook or at least 24 months
 - **PubMed** (`tblPubMed`) contains one row per PMID. Filter `in_panel = TRUE`, then filter `search_ids` for a single ID such as S06. Count `pmid` by `year_ended`. [Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) maps searches to topics and tickers. Multiple matches can belong to one paper.
 - **NIH** contains one eligible parent notice per `appl_id`, dated by award notice. Filter `type = 1` and `mechanism = RP` for new research projects. To reproduce grant mentions, filter `platform_owners` or `grant_mentions` and use `fy` as columns. Count application IDs and sum `award_usd` once per ID. Amounts cover the entire award. The final fiscal year can be partial.
 - **NSF** (`tblNSF`) contains one ID per award. Its obligation field is cumulative. **Contracts** (`tblContracts`) contains signed procurement actions, including negative adjustments.
+
+## Read the European data
+
+**EU grants.** The EU27 total includes every qualifying higher education or research organization. CORDIS records positive net allocations to each participant on the EC signature date. Health uses legal basis `HORIZON.2.1` and its subcodes. A commitment can support several years of research. Its signature date does not tell us when a lab will buy equipment.
+
+**Institutional coverage.** [EU27_institutions.csv](inputs/EU27_institutions.csv) fixes membership by CORDIS participant ID. Each recipient had positive Health commitments in both October 2022–September 2023 and October 2023–September 2024. The two EUR fields show its qualifying amounts. The 347 recipients span 25 countries. Bulgaria and Malta remain in the EU27 totals. Monthly runs read this file even when using cached grant data. To reproduce it, run `derive_eu_cohort(readRDS("snapshot/2026-11/source_tables.rds")$europe$eu)` after sourcing `R/sources.R` and `R/europe.R`. Avoid using the selection years to assess subsequent growth.
+
+- In **European grants**, add `eu_cohort = TRUE` to the two Horizon Health filters for individual awards. The flag identifies membership across CORDIS programmes. Leave it unfiltered for EU27 totals.
+- In **EU funding**, `EU_HEALTH_347` has one row per member, including those receiving zero in both years. `measure` gives the name and `detail` gives the participant ID. The two 12-month windows end one year apart. `period` shows the latest end month, two months behind the report. A shorter Excel export preserves the full comparison.
+- Both the cohort and the annual NABS07 series have `prior_amount`, `amount_yoy` and `increased`. A move from zero to positive counts as an increase. Growth rates are blank for zero or missing bases. Missing prior years stay blank. Calculate aggregate growth as the ratio of the two sums less one. Filter to one series and period first.
+
+**Domestic coverage.** [Eurostat health R&D budgets](https://ec.europa.eu/eurostat/databrowser/view/gba_nabsfin07/default/table?lang=en) cover government allocations across recipients in each country. General university funding and other medical research can sit in separate objectives (`NABS123`, `NABS133`) with fewer reporting countries. For recorded government health R&D expenditure use `gov_10a_exp` and `detail = TE`. Its capital component is `P51G`. For more recent decisions, filter `category` to `National series` or `Institute budget` and check the [programme definitions](inputs/national_dictionary.csv), currency and budget stage. A proposal can change before enactment.
+
+These sources can overlap. Keep appropriations, signed grants and expenditure separate. Annual releases can lag national headlines. The workbook does not track every ministry proposal or the entire healthcare budget, which also funds care delivery, staff and reimbursement.
 
 ## Edit NIH grant mentions
 
