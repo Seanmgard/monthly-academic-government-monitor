@@ -21,9 +21,11 @@ For repeat use, keep your charts in a separate Excel file. Choose **Data → Get
 
 ## One inputs workbook
 
-[Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) is the only file required in `inputs/`. Use the **Guide** tab to navigate. Keep the tab names and row 4 headers intact. Save your changes before sourcing `run_monitor.R`.
+[Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx) is the only file required in `inputs/`. Use the **Guide** tab to navigate. Keep the tab names and the headers in **row 1**. Data starts in row 2. Save your changes before sourcing `run_monitor.R`. When upgrading, use the new workbook and R scripts together.
 
-The reference tables below sit alongside **Searches**, **NIH grant mentions**, **Forward Budgets**, **Suppliers**, **Technology** and **Platforms**. The script ignores any older CSV copies. **Coverage** and **Reserve** remain reference tabs.
+Edit publication topics and tickers in **Searches**. Commas separate alternatives within a field. If **Also include** is populated, the article must also match at least one of those terms. **Search in** sets the PubMed field. For A08, R screens out thrombectomy, stent retriever and stroke papers when the keyword list includes Aperio. This avoids confusion between Leica's imaging products and a stroke device.
+
+**NIH grant mentions** controls grant text searches. **Technology** and **Platforms** classify S10 titles. **Suppliers** maps contract names. **Forward Budgets** controls the annual checks. The three tables below supply the institutional and national series. **Reserve** is a reference list of inactive PubMed terms. The script ignores older CSV copies.
 
 | Tab | Rows | Use |
 |---|---:|---|
@@ -113,7 +115,9 @@ For example, filter `country = DE` and `period = 2027`. The ministry proposal (`
 
 ## Edit NIH grant mentions
 
-Open **NIH grant mentions** in [inputs/Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 15 starting rules search NIH award titles and abstracts independently of the PubMed **Searches** and S10 **Platforms** sheets.
+Open **NIH grant mentions** in [inputs/Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 74 rules search NIH titles and available abstracts independently of PubMed. The first 12 track research topics, including ctDNA, mass spectrometry, single-cell RNA sequencing and spatial proteomics. The other 62 track companies and products across sequencing, analytical instruments, diagnostics, bioprocessing and packaging.
+
+For a **company chart**, filter `platform_owners` for a name such as Illumina. For a **topic or product chart**, filter `grant_mentions` for a label such as Mass spectrometry or NovaSeq X family. A topic alone never assigns an owner. Count each `appl_id` once per series. Grants can match multiple series, so adding them together can double-count awards. The dollar measure covers the full award and cannot identify payments to a vendor.
 
 1. Edit an existing row or add a row below it. Choose **Yes** under **Enabled**, give it a unique **ID** and enter the **Mention** label you want to see in `grant_mentions`. Keep existing IDs stable.
 2. Enter plain words or phrases in **Keywords**, separated by commas. Any one can match. The search ignores case and treats spaces and hyphens as separators. Set **Join words** to **Yes** to match both `NovaSeq X` and `NovaSeqX`.
@@ -121,6 +125,15 @@ Open **NIH grant mentions** in [inputs/Monitor_inputs.xlsx](inputs/Monitor_input
 4. Use the same **Owner** for related products. Excel lists each owner once per grant in `platform_owners`. **Ticker** is an optional reference. For a general topic, leave both blank.
 
 Save the inputs, close the generated workbook and source **run_monitor.R** with `refresh <- FALSE`. For a saved month, label edits and pausing a rule with **No** work offline. New matching rules or changed keywords can require a one-time NIH abstract download. The script reuses the local cache and keeps existing award amounts and dates. Grants without available abstracts use title text only and show `abstract_available = FALSE`. Refresh your Excel charts after the run.
+
+## Classify S10 instruments
+
+Filter **NIH** to `activity = S10`. The two editable dictionaries use only the award title. With a saved month and `refresh <- FALSE`, you can edit them and rerun offline.
+
+- **Technology** assigns the first matching row. Put specific terms before more general ones. Unmatched titles fall under **Other instruments**.
+- **Platforms** lists every vendor family matched by name or model. Use distinct terms, such as Orbitrap or FACSymphony. A title with no match stays **Unassigned**. The separate `platform_owners` field can include products mentioned elsewhere in the abstract.
+
+Across the 38 months through November 2026, 419 of 451 S10 awards matched one of 11 technologies. Those awards account for $320.1 million of $334.2 million in funding (95.8%). Only 157 titles matched a platform family. Use the full S10 set for funding totals and the named subset for examples of vendor exposure. The subset cannot establish market share.
 
 ## How the refresh works
 

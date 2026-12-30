@@ -104,6 +104,11 @@ get_records <- function(end, refresh) {
     }
     seed <- readRDS(prior$path)
     stopif(!identical(seed$end, prior$month), "Incorrect month in ", prior$path)
+    # S10 classifications only use saved award titles. Apply edits offline.
+    seed$cfg$tech <- inputs$tech
+    seed$cfg$mfr <- inputs$mfr
+    # Keep older caches usable if the compiled searches are unchanged.
+    seed$cfg$panel <- select(seed$cfg$panel, any_of(names(inputs$panel)))
     if (!same_definitions(seed$cfg, inputs)) {
       message("Search or classification rules changed. Rebuilding the panel.")
       seed <- NULL
@@ -270,13 +275,12 @@ validate_records <- function(s) {
 
 # Editable search and classification inputs --------------------------------
 
-# All input tables have headers on row 4. Read IDs as text even when they
+# All input tables have headers on row 1. Read IDs as text even when they
 # contain only digits.
 input_sheet <- function(sheet, folder = "inputs") {
   readxl::read_xlsx(
     file.path(folder, "Monitor_inputs.xlsx"),
     sheet = sheet,
-    skip = 3,
     col_types = "text",
     trim_ws = TRUE,
     .name_repair = "check_unique"
@@ -339,13 +343,27 @@ get_inputs <- function(folder = "inputs") {
     "Check for blank supplier mapping"
   )
   check_unique(distinct(aliases, Supplier, Watch), "Supplier")
+  instruments <- function(sheet, label) {
+    dictionary <- read_sheet(sheet)
+    require_cols(dictionary, c(label, "Keywords"), sheet)
+    dictionary <- dictionary |>
+      select(all_of(c(label, "Keywords"))) |>
+      filter(if_any(everything(), ~ .x != ""))
+    check_unique(dictionary, label)
+    stopif(
+      !nrow(dictionary) || any(dictionary[[label]] == "" | dictionary$Keywords == ""),
+      "Check labels and keywords in ",
+      sheet
+    )
+    dictionary
+  }
   list(
     panel = p,
     mentions = mentions,
     cohort = leaders,
     aliases = aliases,
-    tech = read_sheet("Technology"),
-    mfr = read_sheet("Platforms")
+    tech = instruments("Technology", "Technology"),
+    mfr = instruments("Platforms", "Platform family")
   )
 }
 
@@ -489,18 +507,25 @@ eligible_nih <- function(t) {
 
 match_terms <- function(x, dictionary, default, one = TRUE) {
   stopif(nrow(dictionary) < 1, "Empty instrument dictionary")
-  s <- tolower(x)
+  if (!length(x)) {
+    return(character())
+  }
+  normalise <- function(v) {
+    v |> str_to_lower(locale = "en") |> str_replace_all("[‐‑‒–—−-]", " ") |> str_squish()
+  }
+  s <- normalise(coalesce(x, ""))
   test <- vapply(
     dictionary$Keywords,
     function(q) {
-      k <- tolower(terms_of(q))
+      k <- unique(normalise(terms_of(q)))
       stopif(!length(k), "Empty dictionary keywords")
-      # Short acronyms must stand alone. In particular, TEM must never match "system".
+      # Technology descriptions allow stems. A vendor name must stand alone
+      # or precede a model number, so "illumination" cannot match Illumina.
       Reduce(
         `|`,
         lapply(k, function(key) {
-          if (grepl("^[a-z]{1,3}$", key)) {
-            grepl(paste0("(^|[^a-z])", key, "([^a-z]|$)"), s)
+          if (!one || grepl("^[a-z]{1,3}$", key) || key == "sted") {
+            grepl(paste0("(?<![a-z])", str_escape(key), "(?![a-z])"), s, perl = TRUE)
           } else {
             grepl(key, s, fixed = TRUE)
           }
@@ -586,10 +611,11 @@ prepare_mentions <- function(sheet) {
       name = Mention,
       owner = Owner,
       ticker = Ticker,
-      # Skip a full-text comparison only if all aliases require the same first word.
-      prefilter = map_chr(words, function(terms) {
-        first <- unique(word(terms, 1))
-        if (length(first) == 1L) first else ""
+      # Every phrase contains at least one literal word even with Join words on.
+      # Use the longest word from each alias to shortlist texts for the full test.
+      prefilter = map(words, function(terms) {
+        parts <- strsplit(terms, " ", fixed = TRUE)
+        unique(map_chr(parts, ~ .x[which.max(nchar(.x))]))
       }),
       expr = map2_chr(words, joined, compile),
       context = map_chr(fragments, ~ str_c(str_escape(.x), collapse = "|"))
@@ -683,11 +709,11 @@ grant_screen <- function(title, abstract, rules) {
   txt <- stringi::stri_replace_all_regex(txt, "\\s+", " ")
   out <- rep("", length(txt))
   for (i in seq_len(nrow(rules))) {
-    picks <- if (nzchar(rules$prefilter[i])) {
-      which(stringi::stri_detect_fixed(txt, rules$prefilter[i]))
-    } else {
-      seq_along(txt)
+    candidate <- rep(FALSE, length(txt))
+    for (term in rules$prefilter[[i]]) {
+      candidate <- candidate | stringi::stri_detect_fixed(txt, term)
     }
+    picks <- which(candidate)
     if (!length(picks)) {
       next
     }
@@ -959,7 +985,7 @@ unchanged_articles <- function(seed, query, history) {
 
 eutils <- "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 fields <- c("Title/Abstract" = "tiab", "Affiliation" = "ad", "Title" = "ti", "MeSH" = "mh")
-compile_query <- function(keywords, also = "", also2 = "", exclude = "", field = "Title/Abstract") {
+compile_query <- function(keywords, also = "", field = "Title/Abstract", id = "") {
   stopif(!field %in% names(fields), "Invalid PubMed field ", field)
   clause <- function(x) {
     terms <- terms_of(x)
@@ -972,11 +998,14 @@ compile_query <- function(keywords, also = "", also2 = "", exclude = "", field =
     )
     paste0("(", paste0('"', terms, '"[', fields[[field]], ']', collapse = " OR "), ")")
   }
-  must <- vapply(c(keywords, also, also2), clause, character(1), USE.NAMES = FALSE)
+  must <- vapply(c(keywords, also), clause, character(1), USE.NAMES = FALSE)
   stopif(!nzchar(must[1]), "An enabled search has no keywords")
   q <- paste(must[must != ""], collapse = " AND ")
-  omit <- clause(exclude)
-  if (nzchar(omit)) paste0("(", q, ") NOT ", omit) else q
+  # Aperio also names a stent retriever. Retain the original Leica screen.
+  if (id == "A08" && "aperio" %in% str_to_lower(terms_of(keywords))) {
+    q <- paste0("(", q, ") NOT ", clause("thrombectomy, stent retriever, stroke"))
+  }
+  q
 }
 
 prepare_panel <- function(p) {
@@ -989,8 +1018,6 @@ prepare_panel <- function(p) {
       "Tickers",
       "Keywords",
       "Also include",
-      "Also include 2",
-      "Exclude",
       "Search in",
       "Workflow",
       "Enabled"
@@ -1010,7 +1037,7 @@ prepare_panel <- function(p) {
     mutate(
       Tickers = map_chr(Tickers, token),
       query = pmap_chr(
-        list(Keywords, `Also include`, `Also include 2`, Exclude, `Search in`),
+        list(Keywords, `Also include`, `Search in`, ID),
         compile_query
       )
     )
