@@ -4650,18 +4650,16 @@ fb_collect <- function(settings, end, download = fb_downloader(end), discover = 
   map_dfr(seq_len(nrow(settings)), function(i) collect(settings[i, ]))
 }
 
-# Start with the shipped comparisons, then apply successful updates in report
-# order. Never import a later report's edition into a backdated workbook.
+# Start with an empty table so a first run can export all seven sheets.
+# Apply local budget updates in order, only through the selected report month.
 fb_saved <- function(end) {
-  example <- "snapshot/2026-11/forward.rds"
-  stopif(
-    !identical(sha(example), readLines("snapshot/2026-11/forward.sha256", n = 1L)),
-    "Incomplete budget snapshot. Download the full project."
+  saved <- tibble(
+    code = character(), measure = character(), sector = character(),
+    amount = double(), prior_amount = double(), key = character(),
+    budget_feed = character(), period = character(),
+    source_url = character(), prior_url = character(),
+    budget_checked = character(), flag = character(), eligible = logical()
   )
-  saved <- readRDS(example)
-  if (end < "2026-11") {
-    saved <- saved[0, ]
-  }
   files <- list.files("cache/budgets", pattern = "^[0-9]{4}-[0-9]{2}[.]rds$")
   for (file in sort(files[substr(files, 1, 7) <= end])) {
     batch <- readRDS(file.path("cache", "budgets", file))
@@ -4689,9 +4687,13 @@ forward_budgets <- function(end, run = FALSE) {
     cache <- file.path("cache", "budgets", paste0(end, ".rds"))
     replace_file(cache, function(path) saveRDS(saved, path))
   } else {
-    message("Skipping annual budget downloads. Using saved comparisons.")
     missing <- anti_join(sources, data, by = "key")$feed
-    if (length(missing)) {
+    if (nrow(sources) && length(missing) == nrow(sources)) {
+      message(
+        "No matching local forward budgets. Continuing without those rows. ",
+        "Set run_forward_budgets to TRUE once to collect them."
+      )
+    } else if (length(missing)) {
       message(
         "No saved match for ",
         paste(missing, collapse = ", "),
