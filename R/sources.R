@@ -8,7 +8,7 @@ packages <- c(
   "stringr",
   "readr",
   "readxl",
-  "httr2",
+  "httr",
   "jsonlite",
   "digest",
   "xml2",
@@ -53,7 +53,7 @@ suppressPackageStartupMessages({
   library(purrr)
   library(stringr)
   library(readr)
-  library(httr2)
+  library(httr)
   library(xml2)
   library(openxlsx)
 })
@@ -427,7 +427,7 @@ check_unique <- function(x, key) {
 }
 
 # Network calls have bounded retries, a per-host request interval and immutable cache keys.
-# API credentials are confined to the request body and never form part of audit records.
+# API credentials stay in headers or request bodies and never form part of audit records.
 clock_env <- new.env(parent = emptyenv())
 pause_host <- function(host, seconds) {
   now <- as.numeric(Sys.time())
@@ -438,9 +438,13 @@ pause_host <- function(host, seconds) {
   clock_env[[host]] <- as.numeric(Sys.time())
 }
 
-# Proxy settings stay in the launcher's local environment for one run. Never
-# attach them to the source data, request URLs, logs or cache keys.
-apply_monitor_proxy <- identity
+# httr automatically applies the user's set_config() to GET and POST.
+# The optional RStudio fallback stays local to one run and is never cached.
+session_proxy <- function() {
+  proxy <- getOption("httr_config")$options$proxy
+  is.character(proxy) && length(proxy) == 1L && !is.na(proxy) && nzchar(proxy)
+}
+monitor_proxy <- function() NULL
 
 ask_work_proxy <- function() {
   if (!requireNamespace("rstudioapi", quietly = TRUE) || !rstudioapi::isAvailable()) {
@@ -457,7 +461,7 @@ ask_work_proxy <- function() {
   address <- field("MONITOR_PROXY_URL", "Proxy address including port, e.g. http://host:8080")
   stopif(
     !grepl("^https?://[[:alnum:].-]+:[0-9]{1,5}/?$", address) ||
-      !between(as.integer(httr2::url_parse(address)$port), 1L, 65535L),
+      !between(as.integer(httr::parse_url(address)$port), 1L, 65535L),
     "Enter only the proxy address and port, e.g. http://host:8080. Enter the username separately."
   )
   user <- field("MONITOR_PROXY_USER", "Proxy username")
@@ -467,31 +471,31 @@ ask_work_proxy <- function() {
 }
 
 work_proxy <- function() {
-  login <- NULL
-  function(req) {
-    if (is.null(login)) {
-      login <<- ask_work_proxy()
+  settings <- NULL
+  function() {
+    if (is.null(settings)) {
+      login <- ask_work_proxy()
+      settings <<- httr::use_proxy(
+        url = login$address,
+        username = login$user,
+        password = login$password,
+        auth = "any"
+      )
     }
-    httr2::req_proxy(
-      req,
-      url = login$address,
-      username = login$user,
-      password = login$password,
-      auth = "any"
-    )
+    settings
   }
 }
 
-# Keep the low-level cause without retaining httr2's request (it can contain
-# credentials). Only the short summary can become a source flag in Excel.
-curl_detail <- function(error, req) {
+# Keep the low-level cause without retaining the request or its credentials.
+# Only the short summary can become a source flag in Excel.
+curl_detail <- function(error, opt, bearer = NULL) {
   while (inherits(error$parent, "condition")) {
     error <- error$parent
   }
   text <- conditionMessage(error)
-  opt <- req$options
   pair <- opt$proxyuserpwd
   private <- c(
+    bearer,
     pair,
     sub(":.*$", "", pair),
     sub("^[^:]*:", "", pair),
@@ -500,7 +504,8 @@ curl_detail <- function(error, req) {
     Sys.getenv(c("NCBI_API_KEY", "NCBI_EMAIL", "SWECRIS_TOKEN"))
   )
   if (!is.null(opt$proxy)) {
-    private <- c(private, httr2::url_parse(opt$proxy)$hostname)
+    host <- sub("^.*://", "", opt$proxy)
+    private <- c(private, opt$proxy, sub("[:/].*$", "", sub("^.*@", "", host)))
   }
   for (value in unique(private[!is.na(private) & nzchar(private)])) {
     text <- gsub(value, "[redacted]", text, fixed = TRUE)
@@ -511,24 +516,8 @@ curl_detail <- function(error, req) {
   gsub("(?i)((proxy-)?authorization:|cookie:|bearer )[^\r\n]+", "\\1 [redacted]", text, perl = TRUE)
 }
 
-monitor_perform <- function(req, path = NULL, retry = FALSE) {
-  req <- apply_monitor_proxy(req)
-  result <- tryCatch(
-    httr2::req_perform(req, path = path, verbosity = 0),
-    httr2_failure = identity,
-    httr2_http_407 = identity
-  )
-  failed <- inherits(result, "error")
-  if (!failed && resp_status(result) != 407L) {
-    return(result)
-  }
-  host <- httr2::url_parse(req$url)$hostname
-  cause <- if (inherits(result, "httr2_failure")) {
-    curl_detail(result, req)
-  } else {
-    "HTTP 407 Proxy Authentication Required"
-  }
-  message("[", host, "] ", if (inherits(result, "httr2_failure")) "curl — ", cause)
+connection_failure <- function(host, cause, retry, proxy) {
+  message("[", host, "] ", if (!startsWith(cause, "HTTP ")) "curl — ", cause)
   reason <- tolower(cause)
   auth <- grepl("(response|http|code)[: ]+407\\b|proxy authentication", reason)
   detail <- if (auth) {
@@ -545,7 +534,7 @@ monitor_perform <- function(req, path = NULL, retry = FALSE) {
     "Connection timed out. Check network and proxy availability."
   } else if (grepl("ssl|tls", reason)) {
     "The TLS handshake failed. Ask IT to check the HTTPS connection."
-  } else if (grepl("proxy", reason) || !is.null(req$options$proxy)) {
+  } else if (grepl("proxy", reason) || proxy) {
     "Connection via proxy failed. Check its address, port and permission to reach this host."
   } else {
     "Connection failed. Check the network and set use_work_proxy to TRUE if required."
@@ -560,40 +549,87 @@ monitor_perform <- function(req, path = NULL, retry = FALSE) {
   ))
 }
 
-get_bytes <- function(url, query = list(), post = NULL, form = NULL, spacing = .3, attempts = 6L) {
-  r <- request(url) |>
-    req_user_agent("AcademicGovernmentMonitor/6.0 (public research reporting)") |>
-    req_timeout(150) |>
-    req_error(is_error = function(resp) FALSE)
+# All sources share the same proxy, TLS defaults, request pacing and error reporting.
+monitor_request <- function(
+  url,
+  query = list(),
+  post = NULL,
+  form = NULL,
+  spacing = .3,
+  attempts = 6L,
+  timeout = 150,
+  handle = NULL,
+  bearer = NULL,
+  path = NULL,
+  max_seconds = Inf
+) {
+  parts <- httr::parse_url(url)
+  host <- parts$hostname
   if (length(query)) {
-    r <- do.call(req_url_query, c(list(r), query))
+    # UKRI and Eurostat expect one query parameter per value, including repeated names.
+    values <- as.list(unlist(query, use.names = FALSE))
+    names(values) <- rep(names(query), lengths(query))
+    parts$query <- c(parts$query, values)
+    url <- httr::build_url(parts)
   }
-  if (!is.null(post)) {
-    r <- req_body_json(r, post, auto_unbox = TRUE, null = "null")
+  proxy <- monitor_proxy()
+  opt <- if (is.null(proxy)) getOption("httr_config")$options else proxy$options
+  settings <- c(
+    httr::user_agent("AcademicGovernmentMonitor/6.0 (public research reporting)"),
+    httr::timeout(timeout),
+    proxy
+  )
+  if (!is.null(bearer)) {
+    settings <- c(settings, httr::add_headers(Authorization = paste("Bearer", bearer)))
   }
-  if (!is.null(form)) {
-    r <- do.call(req_body_form, c(list(r), form))
+  if (!is.null(path)) {
+    settings <- c(settings, httr::write_disk(path, overwrite = TRUE))
   }
-  host <- httr2::url_parse(url)$hostname
+  send <- function() {
+    if (!is.null(post)) {
+      httr::POST(url, settings, body = post, encode = "json", handle = handle)
+    } else if (!is.null(form)) {
+      httr::POST(url, settings, body = form, encode = "form", handle = handle)
+    } else {
+      httr::GET(url, settings, handle = handle)
+    }
+  }
+  deadline <- as.numeric(Sys.time()) + max_seconds
   for (i in seq_len(attempts)) {
     pause_host(host, spacing)
-    resp <- monitor_perform(r, retry = i < attempts)
-    if (is.null(resp)) {
-      Sys.sleep(min(2^i, 55))
-      next
+    resp <- tryCatch(send(), error = identity)
+    failed <- inherits(resp, "error")
+    code <- if (!failed) httr::status_code(resp)
+    if (!failed && code == 200L) {
+      size <- if (is.null(path)) length(resp$content) else file.size(path)
+      if (size > 0) {
+        return(resp)
+      }
     }
-    code <- resp_status(resp)
-    if (code == 200L && length(resp_body_raw(resp)) > 0) {
-      return(resp_body_raw(resp))
+    delay <- if (!failed) suppressWarnings(as.numeric(httr::headers(resp)[["retry-after"]]))
+    wait <- if (length(delay) && is.finite(delay)) max(delay, 1) else min(2^i, 55)
+    retry <- i < attempts && as.numeric(Sys.time()) + wait <= deadline
+    if (failed || code == 407L) {
+      cause <- if (failed) {
+        curl_detail(resp, opt, bearer)
+      } else {
+        "HTTP 407 Proxy Authentication Required"
+      }
+      connection_failure(host, cause, retry, !is.null(opt$proxy))
+    } else if (!retry || !code %in% c(200, 408, 425, 429, 500, 502, 503, 504, 520, 524)) {
+      why <- if (code == 200L) {
+        "Empty response."
+      } else {
+        tryCatch(httr::http_status(code)$reason, error = function(e) "Request failed.")
+      }
+      stop(errorCondition(paste0(host, " HTTP ", code, " — ", why), class = "monitor_http_error"))
     }
-    if (!code %in% c(200, 408, 425, 429, 500, 502, 503, 504, 520, 524) || i == attempts) {
-      why <- if (code == 200L) "Empty response." else httr2::resp_status_desc(resp)
-      stop(host, " HTTP ", code, " — ", why, call. = FALSE)
-    }
-    delay <- suppressWarnings(as.numeric(resp_header(resp, "retry-after")))
-    Sys.sleep(if (length(delay) && is.finite(delay)) max(delay, 1) else min(2^i, 55))
+    Sys.sleep(wait)
   }
 }
+
+get_bytes <- function(...) monitor_request(...)$content
+
 # Reuse completed chunks on restarts. Each vintage has a separate cache for mutable periods.
 cache_eval <- function(key, fun) {
   f <- file.path(cache_home, paste0(key, ".rds"))

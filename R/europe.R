@@ -108,7 +108,7 @@ gtr_pages <- function(year, asof) {
       fetch(
         paste("gtr/v3", asof, "research2", year, i, sep = "/"),
         paste0(gtr_base, "/awards"),
-        list(year = year, category = gtr_categories, .multi = "explode", size = 100L, page = i),
+        list(year = year, category = gtr_categories, size = 100L, page = i),
         spacing = .55
       ),
       FALSE
@@ -825,7 +825,6 @@ gb_query <- list(
   lang = "en",
   unit = "MIO_EUR",
   nabs07 = c("NABS07", "NABS123", "NABS133", "TOTAL"),
-  .multi = "explode",
   sinceTimePeriod = "2016"
 )
 # Matching the recipient (not the implementing department) prevents accidental attribution to an affiliate.
@@ -974,14 +973,13 @@ de_budget <- function(asof) {
 # The catalogue exposes a public form and a CSV export for that search. Keep its temporary
 # session for those two requests only. Search all projects, including completed ones.
 foe_request <- function(from) {
-  jar <- tempfile()
-  on.exit(unlink(jar), add = TRUE)
-  req <- request(foe_url) |>
-    req_cookie_preserve(jar) |>
-    req_user_agent("AcademicGovernmentMonitor/4.0 (public research reporting)") |>
-    req_timeout(100)
-  a <- req |>
-    req_body_form(
+  session <- httr::handle(foe_url)
+  a <- monitor_request(
+    foe_url,
+    handle = session,
+    timeout = 100,
+    attempts = 1L,
+    form = list(
       actionMode = "searchlist",
       suche.detailSuche = "true",
       suche.nurVerbund = "N",
@@ -991,9 +989,9 @@ foe_request <- function(from) {
       "suche.laufzeitVonSuche[0]" = format(first_day(from), "%d.%m.%Y"),
       suche.ausdruckSuchParam = "0",
       submitAction = "Detailsuche starten"
-    ) |>
-    monitor_perform()
-  page <- iconv(rawToChar(resp_body_raw(a)), from = "ISO-8859-15", to = "UTF-8")
+    )
+  )
+  page <- iconv(rawToChar(a$content), from = "ISO-8859-15", to = "UTF-8")
   n <- str_match(
     str_squish(xml_text(read_html(page, encoding = "UTF-8"))),
     "Suchergebnis\\s*\\(([0-9.]+)\\s+Treffer"
@@ -1003,10 +1001,17 @@ foe_request <- function(from) {
     !is.finite(n) || n <= 0 || !str_detect(page, "presentationType=csv"),
     "No usable Förderkatalog result or export."
   )
-  pause_host("foerderportal.bund.de", .55)
-  b <- req |> req_url_query(actionMode = "print", presentationType = "csv") |> monitor_perform()
-  stopif(!grepl("csv", resp_content_type(b)), "Förderkatalog returned a page instead of a CSV.")
-  list(total = n, bytes = resp_body_raw(b))
+  b <- monitor_request(
+    foe_url,
+    handle = session,
+    timeout = 100,
+    attempts = 1L,
+    spacing = .55,
+    query = list(actionMode = "print", presentationType = "csv")
+  )
+  type <- scalar(httr::headers(b)[["content-type"]], "")
+  stopif(!grepl("csv", type, ignore.case = TRUE), "Förderkatalog returned a page instead of a CSV.")
+  list(total = n, bytes = b$content)
 }
 
 foe_parse <- function(src, months) {
@@ -1350,7 +1355,7 @@ agency_pull <- function(end, day) {
   errors <- map_chr(failed, function(result) {
     message <- str_squish(conditionMessage(result$error))
     if (
-      inherits(result$error, "httr2_error") ||
+      inherits(result$error, c("monitor_connection_error", "monitor_http_error")) ||
         str_detect(str_to_lower(message), "token|api.?key|authorization|password|bearer")
     ) {
       return("Request failed. Check the source and local credentials.")
@@ -1402,15 +1407,7 @@ ag_get <- function(code, asof) {
 }
 
 api_open_read <- function(url, k, query = list()) {
-  r <- request(url) |>
-    req_user_agent("AcademicGovernmentMonitor/5.0 (public research reporting)") |>
-    req_timeout(260) |>
-    req_retry(max_tries = 3)
-  if (length(query)) {
-    r <- do.call(req_url_query, c(list(r), query))
-  }
-  pause_host(sub("^https?://([^/]+).*", "\\1", url), 1)
-  req_auth_bearer_token(r, k) |> monitor_perform() |> resp_body_raw()
+  get_bytes(url, query = query, bearer = k, spacing = 1, timeout = 260, attempts = 3L)
 }
 
 agn_fetch <- function(asof, nm, url) {
@@ -4489,11 +4486,12 @@ fb_downloader <- function(end) {
     "www.oe.gov.pt"
   )
   function(url) {
-    parts <- httr2::url_parse(url)
+    parts <- httr::parse_url(url)
     stopif(
       !identical(parts$scheme, "https") ||
         !parts$hostname %in% hosts ||
         !is.null(parts$username) ||
+        !is.null(parts$password) ||
         !is.null(parts$port),
       "Use an official HTTPS budget URL."
     )
@@ -4502,14 +4500,15 @@ fb_downloader <- function(end) {
     dir <- mkdir(if (fixed_url) file.path(cache_home, "budgets", "editions") else indexes)
     path <- file.path(dir, paste0(digest::digest(url, algo = "sha256", serialize = FALSE), ".bin"))
     if (!file.exists(path)) {
-      pause_host(parts$hostname, .4)
       replace_file(path, function(file) {
-        resp <- request(url) |>
-          req_user_agent("AcademicGovernmentMonitor/6.0 (public budget data)") |>
-          req_timeout(if (str_detect(url, "dserver")) 300 else 90) |>
-          req_retry(max_tries = 2, max_seconds = 100) |>
-          monitor_perform(path = file)
-        stopif(file.size(file) == 0, "Empty budget response.")
+        monitor_request(
+          url,
+          path = file,
+          spacing = .4,
+          attempts = 2L,
+          max_seconds = 100,
+          timeout = if (str_detect(url, "dserver")) 300 else 90
+        )
         if (fixed_url) {
           magic <- readBin(file, "raw", n = 5)
           if (endsWith(url, ".pdf")) {

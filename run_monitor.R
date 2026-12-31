@@ -1,12 +1,13 @@
 # Monthly Academic & Government Monitor --------------------------------------
 # Open Monitor.Rproj, edit the month below, then click Source in RStudio.
+# If you use httr::set_config(proxy_config), run that first in the same R session.
 
 report_month <- "2026-11"   # YYYY-MM or "latest" for the last closed month
 months_to_export <- NULL    # NULL keeps all history. Use 12, 24, etc. to shorten it.
 refresh <- FALSE            # TRUE refreshes the regular data and its history.
 run_forward_budgets <- FALSE # TRUE checks annual budgets. FALSE reuses saved figures.
-use_work_proxy <- TRUE     # TRUE prompts in RStudio on the first download.
-check_treasury_only <- TRUE # TRUE tests one live Treasury query without writing any files.
+use_work_proxy <- TRUE      # TRUE prompts only if no httr proxy is configured.
+check_treasury_only <- TRUE  # TRUE tests one live Treasury query without writing any files.
 
 # Setup --------------------------------------------------------------------
 if (getRversion() < "4.2.3") {
@@ -35,12 +36,19 @@ monitor <- local({
       "Set use_work_proxy and check_treasury_only to TRUE or FALSE."
     )
   }
-  if (use_work_proxy) {
-    apply_monitor_proxy <- work_proxy()
+  if (use_work_proxy && !session_proxy()) {
+    monitor_proxy <- work_proxy()
   }
   if (check_treasury_only) {
     months <- months_to(end, 38L)
-    message("Testing the live Treasury API. Work proxy enabled = ", use_work_proxy)
+    network <- if (session_proxy()) {
+      "existing httr proxy"
+    } else if (use_work_proxy) {
+      "RStudio proxy prompt"
+    } else {
+      "session network defaults"
+    }
+    message("Testing the live Treasury API using ", network, ".")
     outlays <- pull_mts(months, as.character(Sys.Date()), check_only = TRUE)
     message(
       "Treasury check passed. Received ", nrow(outlays), " months from ", min(months),
