@@ -1,6 +1,6 @@
 # Monthly Academic & Government Monitor
 
-**One RStudio run produces one Excel workbook with seven filterable tables.** The November 2026 example includes 69 forward budget comparisons across 15 EU countries.
+**One RStudio run produces one Excel workbook with seven filterable tables.** The published November 2026 workbook includes 69 forward budget comparisons across 15 EU countries. New installations start with an empty forward budget history.
 
 [Download the RStudio project](https://github.com/Seanmgard/monthly-academic-government-monitor/archive/refs/heads/main.zip) · [Download the inputs workbook](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/inputs/Monitor_inputs.xlsx) · [Download the Excel example](https://github.com/Seanmgard/monthly-academic-government-monitor/raw/refs/heads/main/releases/Monitor_Data.xlsx)
 
@@ -15,7 +15,7 @@
 | `report_month` | `"2026-11"` | Uses a saved month when available. New months trigger a live pull. Wait for Treasury to publish that month's statement. |
 | `months_to_export` | `NULL` | Keeps 38 US months and 48 European grant months. Set to 12 or 24 for a shorter workbook. The full EU funding history stays available. |
 | `refresh` | `FALSE` | Set to `TRUE` to repull the regular data and its history. It leaves the annual budget switch unchanged. |
-| `run_forward_budgets` | `FALSE` | Monthly runs keep saved forward figures in **EU funding** and skip annual downloads. Set to `TRUE` once during budget season, run the script, then switch back to `FALSE`. |
+| `run_forward_budgets` | `FALSE` | Monthly runs reuse local comparisons in **EU funding**. To populate them, run once with `TRUE` and switch back to `FALSE`. |
 | `use_work_proxy` | `FALSE` | Use `TRUE` to prompt in RStudio when no httr proxy is set. Both settings honor an existing httr proxy. |
 | `check_treasury_only` | `FALSE` | Set to `TRUE` to test the live Treasury query once. The check skips the cache, all other sources and the Excel export. |
 
@@ -35,7 +35,9 @@ If you prefer RStudio prompts, set `use_work_proxy <- TRUE` without a preconfigu
 
 If a request fails before a response arrives, the console shows the underlying **curl** message with credentials redacted. The old `HTTP 0` message meant there was no HTTP response. Check for internal details before sharing a log. A 407 indicates a proxy login issue. For certificate errors, ask IT to check R's trust settings for `api.fiscaldata.treasury.gov` on port 443. Keep certificate verification enabled.
 
-For the offline November 2026 example, keep the full `snapshot/` folder beside `run_monitor.R`, use the matching search definitions and leave the refresh, annual and connection checks off. With no matching saved data, the monitor requests live records even when `refresh` is `FALSE`.
+For a live installation, the four R scripts and `inputs/Monitor_inputs.xlsx` are sufficient. Preserve the folder layout. If a previous run stopped at a missing budget file, keep `cache/`, select the same report month and leave `refresh`, `run_forward_budgets` and `check_treasury_only` set to `FALSE`. With unchanged inputs, the monitor can reuse the completed monthly download.
+
+For an offline November 2026 run, keep `snapshot/2026-11/source_tables.rds` and its `SHA256` file, use the matching search definitions and leave the refresh, annual and connection checks off. The monitor downloads live monthly records if no matching saved data exists. Forward budgets use only your local budget history.
 
 ## One inputs workbook
 
@@ -103,7 +105,7 @@ These sources can overlap. Keep appropriations, signed grants and expenditure se
 
 Open **Forward Budgets** in [Monitor_inputs.xlsx](inputs/Monitor_inputs.xlsx). The 22 controls cover 15 countries with verifiable line items and prior-year comparisons. Wider EU27 monitoring continues through the existing Eurostat, national and Horizon sources. The other 12 countries have no verified forward series in this release.
 
-1. **Monthly runs** use `run_forward_budgets <- FALSE`. The script reads the last successful figures for each enabled source through the selected report month. It starts with the November 2026 example and keeps subsequent checks in `cache/budgets/`. Keep this folder between runs. A new or changed source without a matching saved edition is skipped with a console message.
+1. **Monthly runs** use `run_forward_budgets <- FALSE`. The script reads the latest successful figures through the selected month from `cache/budgets/` for each enabled source. Keep this folder between runs. With no matching local history, the workbook still has all seven sheets and omits the missing forward budget rows. The console explains how to collect them.
 2. **Annual update** — set `run_forward_budgets <- TRUE` in [run_monitor.R](run_monitor.R), leave `refresh <- FALSE` and click **Source**. This works even for a saved month. After the run, set the budget switch back to `FALSE`. The first check can take several minutes, especially for the German bill (about 276 MB). The script checks official release pages and reuses annual documents at unchanged URLs.
 3. In **EU funding**, filter **forward_budget = TRUE** for the annual comparisons. Check **flag** before filtering **eligible = TRUE**. If a new release cannot be verified, the reader can retain a validated edition under its actual fiscal year with a warning. An unreadable pair has blank values. Stale editions are ineligible. **budget_checked** records the extraction date. Saved issues can include documents available after month-end.
 
